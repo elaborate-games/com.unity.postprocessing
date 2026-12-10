@@ -40,6 +40,56 @@ Shader "Hidden/PostProcessing/FinalPass"
         TEXTURE2D_SAMPLER2D(_MainTex, sampler_MainTex);
         float4 _MainTex_TexelSize;
 
+        // Civitates: contrast-adaptive sharpening (after AMD FidelityFX CAS, cross-shaped variant)
+        // for the modes None and SMAA, where _MainTex is the finished picture. 0 = off.
+        // The weight of the four neighbours follows the headroom the pixel's surroundings have
+        // towards black and white: a soft edge is sharpened fully, an edge that already runs from
+        // dark to bright (white plaster next to a black beam) hardly at all, so it grows no halo.
+        // Works on roughly perceptual values (square root of linear).
+        float _Sharpening;
+
+        half3 SharpenEncode(half3 c)
+        {
+            #if defined(UNITY_COLORSPACE_GAMMA)
+                return c;
+            #else
+                return sqrt(max(c, 0.0));
+            #endif
+        }
+
+        half3 SharpenTap(float2 uv)
+        {
+            // Explicit mip level: this runs inside a branch
+            return SharpenEncode(SAMPLE_TEXTURE2D_LOD(_MainTex, sampler_MainTex, uv, 0).rgb);
+        }
+
+        half3 Sharpen(half3 color, float2 uv)
+        {
+            float2 t = _MainTex_TexelSize.xy;
+            half3 e = SharpenEncode(color);
+            half3 b = SharpenTap(uv + float2(0.0, -t.y));
+            half3 d = SharpenTap(uv + float2(-t.x, 0.0));
+            half3 f = SharpenTap(uv + float2(t.x, 0.0));
+            half3 h = SharpenTap(uv + float2(0.0, t.y));
+
+            half3 mn = min(min(min(d, e), min(f, b)), h);
+            half3 mx = max(max(max(d, e), max(f, b)), h);
+
+            // One amount for all channels, from the channel with the least headroom: on a coloured
+            // edge (orange roof against green ground) one channel can be nearly flat, and sharpening
+            // that channel alone brought the stair steps back and fringed the edge.
+            half3 headroom = saturate(min(mn, 1.0 - mx) / max(mx, 1e-4));
+            half amount = sqrt(min(headroom.r, min(headroom.g, headroom.b)));
+            half w = amount * (-1.0 / 5.0);
+            half3 sharp = max((b + d + f + h) * w + e, 0.0) / (1.0 + 4.0 * w);
+
+            #if !defined(UNITY_COLORSPACE_GAMMA)
+                sharp *= sharp;
+            #endif
+
+            return lerp(color, sharp, _Sharpening);
+        }
+
         float4 Frag(VaryingsDefault i) : SV_Target
         {
             half4 color = 0.0;
@@ -83,6 +133,10 @@ Shader "Hidden/PostProcessing/FinalPass"
             #else
             {
                 color = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, i.texcoordStereo);
+
+                UNITY_BRANCH
+                if (_Sharpening > 0.0)
+                    color.rgb = Sharpen(color.rgb, i.texcoordStereo);
             }
             #endif
 

@@ -99,5 +99,35 @@ Shader "Hidden/PostProcessing/SubpixelMorphologicalAntialiasing"
 
             ENDHLSL
         }
+
+        // Civitates: the Ultra preset of the SMAA reference code (edge threshold 0.05 instead
+        // of 0.1, 32 search steps instead of 16, 16 diagonal steps instead of 8). Appended
+        // after the stock passes so their numbers stay as they are.
+
+        // 7 - Edge detection (Ultra)
+        Pass
+        {
+            HLSLPROGRAM
+
+                #pragma vertex VertEdge
+                #pragma fragment FragEdge
+                #define SMAA_PRESET_ULTRA
+                #include "SubpixelMorphologicalAntialiasingBridge.hlsl"
+
+            ENDHLSL
+        }
+
+        // 8 - Blend Weights Calculation (Ultra)
+        Pass
+        {
+            HLSLPROGRAM
+
+                #pragma vertex VertBlend
+                #pragma fragment FragBlend
+                #define SMAA_PRESET_ULTRA
+                #include "SubpixelMorphologicalAntialiasingBridge.hlsl"
+
+            ENDHLSL
+        }
     }
 }

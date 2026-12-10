@@ -27,6 +27,7 @@ namespace UnityEditor.Rendering.PostProcessing
         SerializedProperty m_TaaStationaryBlending;
         SerializedProperty m_TaaMotionBlending;
         SerializedProperty m_SmaaQuality;
+        SerializedProperty m_Sharpening;
         SerializedProperty m_FxaaFastMode;
         SerializedProperty m_FxaaKeepAlpha;
 
@@ -71,6 +72,7 @@ namespace UnityEditor.Rendering.PostProcessing
             m_TaaStationaryBlending = FindProperty(x => x.temporalAntialiasing.stationaryBlending);
             m_TaaMotionBlending = FindProperty(x => x.temporalAntialiasing.motionBlending);
             m_SmaaQuality = FindProperty(x => x.subpixelMorphologicalAntialiasing.quality);
+            m_Sharpening = FindProperty(x => x.sharpening);
             m_FxaaFastMode = FindProperty(x => x.fastApproximateAntialiasing.fastMode);
             m_FxaaKeepAlpha = FindProperty(x => x.fastApproximateAntialiasing.keepAlpha);
 
@@ -193,6 +195,11 @@ namespace UnityEditor.Rendering.PostProcessing
                     if (!m_FxaaFastMode.boolValue && EditorUtilities.isTargetingConsolesOrMobiles)
                         EditorGUILayout.HelpBox("For performance reasons it is recommended to use Fast Mode on mobile and console platforms.", MessageType.Warning);
                 }
+
+                // Civitates: final-pass sharpening, for the modes whose finished picture the final pass reads
+                if (m_AntialiasingMode.intValue == (int)PostProcessLayer.Antialiasing.None
+                    || m_AntialiasingMode.intValue == (int)PostProcessLayer.Antialiasing.SubpixelMorphologicalAntialiasing)
+                    EditorGUILayout.PropertyField(m_Sharpening, EditorUtilities.GetContent("Sharpening|Contrast-adaptive sharpening after the anti-aliasing (0 = off). It backs off on edges that already span most of the range between black and white."));
             }
             EditorGUI.indentLevel--;
 

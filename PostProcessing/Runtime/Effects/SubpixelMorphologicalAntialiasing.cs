@@ -13,7 +13,9 @@ namespace UnityEngine.Rendering.PostProcessing
         {
             EdgeDetection = 0,
             BlendWeights = 3,
-            NeighborhoodBlending = 6
+            NeighborhoodBlending = 6,
+            EdgeDetectionUltra = 7,
+            BlendWeightsUltra = 8
         }
 
         /// <summary>
@@ -34,13 +36,19 @@ namespace UnityEngine.Rendering.PostProcessing
             /// <summary>
             /// High quality.
             /// </summary>
-            High = 2
+            High = 2,
+
+            /// <summary>
+            /// Civitates: the reference code's Ultra preset. Half the edge threshold of High (finds
+            /// lower-contrast edges) and twice the search distance (smooths longer shallow edges).
+            /// </summary>
+            Ultra = 3
         }
 
         /// <summary>
         /// The quality preset to use for the anti-aliasing filter.
         /// </summary>
-        [Tooltip("Lower quality is faster at the expense of visual quality (Low = ~60%, Medium = ~80%).")]
+        [Tooltip("Lower quality is faster at the expense of visual quality (Low = ~60%, Medium = ~80%). Ultra finds lower-contrast edges and smooths longer shallow edges than High.")]
         public Quality quality = Quality.High;
 
         /// <summary>
@@ -69,8 +77,12 @@ namespace UnityEngine.Rendering.PostProcessing
             cmd.GetTemporaryRT(ShaderIDs.SMAA_Flop, context.width, context.height, 0, FilterMode.Bilinear, context.sourceFormat, RenderTextureReadWrite.Linear, 1, false);
 #endif            
 
-            cmd.BlitFullscreenTriangle(context.source, ShaderIDs.SMAA_Flip, sheet, (int)Pass.EdgeDetection + (int)quality, true);
-            cmd.BlitFullscreenTriangle(ShaderIDs.SMAA_Flip, ShaderIDs.SMAA_Flop, sheet, (int)Pass.BlendWeights + (int)quality);
+            bool ultra = quality == Quality.Ultra;
+            int edgePass = ultra ? (int)Pass.EdgeDetectionUltra : (int)Pass.EdgeDetection + (int)quality;
+            int blendPass = ultra ? (int)Pass.BlendWeightsUltra : (int)Pass.BlendWeights + (int)quality;
+
+            cmd.BlitFullscreenTriangle(context.source, ShaderIDs.SMAA_Flip, sheet, edgePass, true);
+            cmd.BlitFullscreenTriangle(ShaderIDs.SMAA_Flip, ShaderIDs.SMAA_Flop, sheet, blendPass);
             cmd.SetGlobalTexture("_BlendTex", ShaderIDs.SMAA_Flop);
             cmd.BlitFullscreenTriangle(context.source, context.destination, sheet, (int)Pass.NeighborhoodBlending);
 

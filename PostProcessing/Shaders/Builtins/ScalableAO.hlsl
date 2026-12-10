@@ -120,12 +120,6 @@ float2 SnapToDepthTexel(float2 uv)
     return (floor(uv * _CameraDepthTexture_TexelSize.zw - 0.25) + 0.5) * _CameraDepthTexture_TexelSize.xy;
 }
 
-// Linear eye depth without the out-of-bounds penalty (used for normal reconstruction)
-float SampleEyeDepthRaw(float2 uv)
-{
-    return Linear01Depth(SAMPLE_DEPTH_TEXTURE_LOD(_CameraDepthTexture, sampler_CameraDepthTexture, uv, 0)) * _ProjectionParams.z;
-}
-
 // Normal vector comparer (for geometry-aware weighting)
 half CompareNormal(half3 d1, half3 d2)
 {
@@ -171,9 +165,26 @@ float3 ReconstructViewPos(float2 uv, float depth, float2 p11_22, float2 p13_31)
 // anyway). Sampling it gave those pixels the terrain's normal, so every wall
 // self-occluded into a flat haze. The depth buffer covers every opaque pixel.
 //
-// Per axis, the neighbour whose depth is closer to the centre forms the tangent,
-// so normals stay clean across silhouettes instead of blending foreground and
-// background (same scheme as SSGI pass 0).
+// Per axis, the tangent comes from the side whose surface continues through the centre
+// pixel: each side's two neighbours are extrapolated to the centre, and the side that
+// predicts the centre depth better wins. Device depth is linear in screen space along a
+// plane, so on the pixel's own surface the prediction is exact however steep the surface
+// is. Picking the neighbour with the closer depth instead (the old scheme) fails on the
+// rim pixels of a narrow face seen at a grazing angle: there the next pixel of the same
+// face is further away in depth than the pixel across the convex edge, the tangent crossed
+// that edge, and the rim pixels got a normal between the two faces. On a narrow face close
+// to a wall (post sides, ledges) that left bright single pixels along a fully occluded
+// strip, and the blur could not remove them because it weights by the same normals.
+float SampleDeviceDepth(float2 uv)
+{
+    return SAMPLE_DEPTH_TEXTURE_LOD(_CameraDepthTexture, sampler_CameraDepthTexture, uv, 0);
+}
+
+float DeviceToEyeDepth(float deviceDepth)
+{
+    return Linear01Depth(deviceDepth) * _ProjectionParams.z;
+}
+
 float3 ReconstructViewNormal(float2 uv)
 {
     float2 p11_22 = float2(unity_CameraProjection._11, unity_CameraProjection._22);
@@ -182,21 +193,40 @@ float3 ReconstructViewNormal(float2 uv)
     float2 dx = float2(_CameraDepthTexture_TexelSize.x, 0.0);
     float2 dy = float2(0.0, _CameraDepthTexture_TexelSize.y);
 
-    float dC = SampleEyeDepthRaw(uv);
-    float dR = SampleEyeDepthRaw(uv + dx);
-    float dL = SampleEyeDepthRaw(uv - dx);
-    float dU = SampleEyeDepthRaw(uv + dy);
-    float dD = SampleEyeDepthRaw(uv - dy);
+    float zC = SampleDeviceDepth(uv);
+    float zR = SampleDeviceDepth(uv + dx);
+    float zL = SampleDeviceDepth(uv - dx);
+    float zU = SampleDeviceDepth(uv + dy);
+    float zD = SampleDeviceDepth(uv - dy);
+    float zR2 = SampleDeviceDepth(uv + dx * 2.0);
+    float zL2 = SampleDeviceDepth(uv - dx * 2.0);
+    float zU2 = SampleDeviceDepth(uv + dy * 2.0);
+    float zD2 = SampleDeviceDepth(uv - dy * 2.0);
 
-    float3 pC = ReconstructViewPos(uv, dC, p11_22, p13_31);
+    float3 pC = ReconstructViewPos(uv, DeviceToEyeDepth(zC), p11_22, p13_31);
 
-    float3 tx = abs(dR - dC) < abs(dL - dC)
-        ? ReconstructViewPos(uv + dx, dR, p11_22, p13_31) - pC
-        : pC - ReconstructViewPos(uv - dx, dL, p11_22, p13_31);
+    // How far each side's extrapolation misses the centre depth
+    float missR = abs(zR * 2.0 - zR2 - zC);
+    float missL = abs(zL * 2.0 - zL2 - zC);
+    float missU = abs(zU * 2.0 - zU2 - zC);
+    float missD = abs(zD * 2.0 - zD2 - zC);
 
-    float3 ty = abs(dU - dC) < abs(dD - dC)
-        ? ReconstructViewPos(uv + dy, dU, p11_22, p13_31) - pC
-        : pC - ReconstructViewPos(uv - dy, dD, p11_22, p13_31);
+    // A neighbour outside the screen reads the clamped border texel, i.e. the centre
+    // itself: a perfect prediction and a tangent without any depth change, which turned
+    // the outermost pixel row/column toward the camera and drew a dark line along the
+    // screen border. Never take that side.
+    if (uv.x + dx.x > 1.0) missR = 1e8;
+    if (uv.x - dx.x < 0.0) missL = 1e8;
+    if (uv.y + dy.y > 1.0) missU = 1e8;
+    if (uv.y - dy.y < 0.0) missD = 1e8;
+
+    float3 tx = missR < missL
+        ? ReconstructViewPos(uv + dx, DeviceToEyeDepth(zR), p11_22, p13_31) - pC
+        : pC - ReconstructViewPos(uv - dx, DeviceToEyeDepth(zL), p11_22, p13_31);
+
+    float3 ty = missU < missD
+        ? ReconstructViewPos(uv + dy, DeviceToEyeDepth(zU), p11_22, p13_31) - pC
+        : pC - ReconstructViewPos(uv - dy, DeviceToEyeDepth(zD), p11_22, p13_31);
 
     float3 c = cross(ty, tx);
     float len = length(c);

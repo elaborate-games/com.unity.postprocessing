@@ -123,5 +123,23 @@ Shader "Hidden/PostProcessing/ScalableAO"
 
             ENDHLSL
         }
+
+        // 8 - Separable blur (horizontal pass), centre normal read from the occlusion buffer
+        // Civitates: pass 2 rebuilds the centre pixel's normal from nine depth reads, which
+        // it needs when the estimate ran at half resolution (the occlusion buffer then holds
+        // a blend of four pixels' normals). At full resolution the two buffers line up pixel
+        // for pixel and the estimate already stored exactly that normal, so this pass takes
+        // it from there. Chosen in ScalableAO.cs.
+        Pass
+        {
+            HLSLPROGRAM
+
+                #pragma vertex VertDefault
+                #pragma fragment FragBlur
+                #define BLUR_HORIZONTAL
+                #include "ScalableAO.hlsl"
+
+            ENDHLSL
+        }
     }
 }

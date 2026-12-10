@@ -291,8 +291,11 @@ namespace UnityEngine.Rendering.PostProcessing
         /// otherwise</returns>
         public bool IsTemporalAntialiasingActive()
         {
+            // Civitates: the scene view is not excluded (stock: "&& !isSceneView"). The test scenes
+            // are judged in the scene view, where FXAA and SMAA showed but temporal did nothing.
+            // The scene view only renders when it repaints, so the history builds up over
+            // repaints (or continuously with Always Refresh on).
             return antialiasing == PostProcessLayer.Antialiasing.TemporalAntialiasing
-                && !isSceneView
                 && temporalAntialiasing.IsSupported();
         }
 

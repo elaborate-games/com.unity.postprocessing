@@ -13,6 +13,7 @@ namespace UnityEngine.Rendering.PostProcessing
         internal static readonly int HistoryTex                      = Shader.PropertyToID("_HistoryTex");
 
         internal static readonly int Sharpening                      = Shader.PropertyToID("_Sharpening");
+        internal static readonly int FxaaSubpixelBlending            = Shader.PropertyToID("_FxaaSubpixelBlending");
 
         internal static readonly int SMAA_Flip                       = Shader.PropertyToID("_SMAA_Flip");
         internal static readonly int SMAA_Flop                       = Shader.PropertyToID("_SMAA_Flop");

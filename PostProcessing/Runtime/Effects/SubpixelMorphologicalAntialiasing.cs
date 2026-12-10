@@ -49,7 +49,15 @@ namespace UnityEngine.Rendering.PostProcessing
         /// The quality preset to use for the anti-aliasing filter.
         /// </summary>
         [Tooltip("Lower quality is faster at the expense of visual quality (Low = ~60%, Medium = ~80%). Ultra finds lower-contrast edges and smooths longer shallow edges than High.")]
-        public Quality quality = Quality.High;
+        public Quality quality = Quality.Ultra;
+
+        /// <summary>
+        /// Civitates: contrast-adaptive sharpening in the final pass, after the anti-aliasing
+        /// (0 = off). Above about 0.5 the stair steps on smoothed edges start to come back.
+        /// </summary>
+        [Range(0f, 1f)]
+        [Tooltip("Contrast-adaptive sharpening after the anti-aliasing (0 = off). It backs off on edges that already span most of the range between black and white.")]
+        public float sharpening = 0.33f;
 
         /// <summary>
         /// Checks if the effect is supported on the target platform.

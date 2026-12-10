@@ -25,15 +25,17 @@ Shader "Hidden/PostProcessing/FinalPass"
 
         #if FXAA_LOW
             #define FXAA_QUALITY__PRESET 12
-            #define FXAA_QUALITY_SUBPIX 1.0
             #define FXAA_QUALITY_EDGE_THRESHOLD 0.166
             #define FXAA_QUALITY_EDGE_THRESHOLD_MIN 0.0625
         #else
             #define FXAA_QUALITY__PRESET 28
-            #define FXAA_QUALITY_SUBPIX 1.0
             #define FXAA_QUALITY_EDGE_THRESHOLD 0.063
             #define FXAA_QUALITY_EDGE_THRESHOLD_MIN 0.0312
         #endif
+
+        // Civitates: the sub-pixel blend is a slider on the layer (stock: fixed at 1.0)
+        float _FxaaSubpixelBlending;
+        #define FXAA_QUALITY_SUBPIX _FxaaSubpixelBlending
 
         #include "FastApproximateAntialiasing.hlsl"
 

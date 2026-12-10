@@ -102,12 +102,13 @@ namespace UnityEngine.Rendering.PostProcessing
         public FastApproximateAntialiasing fastApproximateAntialiasing;
 
         /// <summary>
-        /// Civitates: contrast-adaptive sharpening in the final pass, after the anti-aliasing, for
-        /// the modes None and SMAA (0 = off). Temporal anti-aliasing has its own sharpness; FXAA
-        /// runs inside the final pass itself, so its result cannot be sharpened there.
+        /// Civitates: contrast-adaptive sharpening in the final pass when the anti-aliasing mode
+        /// is None (0 = off). SMAA has its own value (subpixelMorphologicalAntialiasing.sharpening),
+        /// temporal anti-aliasing its own sharpness; FXAA runs inside the final pass itself, so its
+        /// result cannot be sharpened there.
         /// </summary>
         [Range(0f, 1f)]
-        public float sharpening = 0f;
+        public float sharpeningWithoutAntialiasing = 0f;
 
         /// <summary>
         /// Fog settings for this camera.
@@ -795,12 +796,16 @@ namespace UnityEngine.Rendering.PostProcessing
         }
 
         // Civitates: the final pass sharpens what it reads, which is the finished picture only when
-        // the mode is None or SMAA (see the sharpening field).
-        bool IsSharpeningActive()
+        // the mode is None or SMAA. Each of the two has its own amount.
+        float ActiveSharpening()
         {
-            return sharpening > 0f
-                && (antialiasingMode == Antialiasing.None
-                    || (antialiasingMode == Antialiasing.SubpixelMorphologicalAntialiasing && subpixelMorphologicalAntialiasing.IsSupported()));
+            if (antialiasingMode == Antialiasing.None)
+                return sharpeningWithoutAntialiasing;
+
+            if (antialiasingMode == Antialiasing.SubpixelMorphologicalAntialiasing && subpixelMorphologicalAntialiasing.IsSupported())
+                return subpixelMorphologicalAntialiasing.sharpening;
+
+            return 0f;
         }
 
         /// <summary>
@@ -1044,7 +1049,7 @@ namespace UnityEngine.Rendering.PostProcessing
                 bool hasAfterStackEffects = HasActiveEffects(PostProcessEvent.AfterStack, context) && !breakBeforeColorGrading;
                 bool needsFinalPass = (hasAfterStackEffects
                     || (antialiasingMode == Antialiasing.FastApproximateAntialiasing) || (antialiasingMode == Antialiasing.SubpixelMorphologicalAntialiasing && subpixelMorphologicalAntialiasing.IsSupported())
-                    || IsSharpeningActive())
+                    || ActiveSharpening() > 0f)
                     && !breakBeforeColorGrading;
 
                 // Right before the builtin stack
@@ -1314,6 +1319,8 @@ namespace UnityEngine.Rendering.PostProcessing
 
                     if (fastApproximateAntialiasing.keepAlpha)
                         uberSheet.EnableKeyword("FXAA_KEEP_ALPHA");
+
+                    uberSheet.properties.SetFloat(ShaderIDs.FxaaSubpixelBlending, fastApproximateAntialiasing.subpixelBlending);
                 }
                 else if (antialiasingMode == Antialiasing.SubpixelMorphologicalAntialiasing && subpixelMorphologicalAntialiasing.IsSupported())
                 {
@@ -1327,7 +1334,7 @@ namespace UnityEngine.Rendering.PostProcessing
                 }
 
                 // Always written, so a global of the same name can never switch it on
-                uberSheet.properties.SetFloat(ShaderIDs.Sharpening, IsSharpeningActive() ? sharpening : 0f);
+                uberSheet.properties.SetFloat(ShaderIDs.Sharpening, ActiveSharpening());
 
                 dithering.Render(context);
 

@@ -27,9 +27,11 @@ namespace UnityEditor.Rendering.PostProcessing
         SerializedProperty m_TaaStationaryBlending;
         SerializedProperty m_TaaMotionBlending;
         SerializedProperty m_SmaaQuality;
-        SerializedProperty m_Sharpening;
+        SerializedProperty m_SmaaSharpening;
+        SerializedProperty m_SharpeningWithoutAntialiasing;
         SerializedProperty m_FxaaFastMode;
         SerializedProperty m_FxaaKeepAlpha;
+        SerializedProperty m_FxaaSubpixelBlending;
 
         SerializedProperty m_FogEnabled;
         SerializedProperty m_FogExcludeSkybox;
@@ -72,9 +74,11 @@ namespace UnityEditor.Rendering.PostProcessing
             m_TaaStationaryBlending = FindProperty(x => x.temporalAntialiasing.stationaryBlending);
             m_TaaMotionBlending = FindProperty(x => x.temporalAntialiasing.motionBlending);
             m_SmaaQuality = FindProperty(x => x.subpixelMorphologicalAntialiasing.quality);
-            m_Sharpening = FindProperty(x => x.sharpening);
+            m_SmaaSharpening = FindProperty(x => x.subpixelMorphologicalAntialiasing.sharpening);
+            m_SharpeningWithoutAntialiasing = FindProperty(x => x.sharpeningWithoutAntialiasing);
             m_FxaaFastMode = FindProperty(x => x.fastApproximateAntialiasing.fastMode);
             m_FxaaKeepAlpha = FindProperty(x => x.fastApproximateAntialiasing.keepAlpha);
+            m_FxaaSubpixelBlending = FindProperty(x => x.fastApproximateAntialiasing.subpixelBlending);
 
             m_FogEnabled = FindProperty(x => x.fog.enabled);
             m_FogExcludeSkybox = FindProperty(x => x.fog.excludeSkybox);
@@ -183,6 +187,7 @@ namespace UnityEditor.Rendering.PostProcessing
                         EditorGUILayout.HelpBox("SMAA doesn't work with Single-pass stereo rendering.", MessageType.Warning);
 
                     EditorGUILayout.PropertyField(m_SmaaQuality);
+                    EditorGUILayout.PropertyField(m_SmaaSharpening);
 
                     if (m_SmaaQuality.intValue != (int)SubpixelMorphologicalAntialiasing.Quality.Low && EditorUtilities.isTargetingConsolesOrMobiles)
                         EditorGUILayout.HelpBox("For performance reasons it is recommended to use Low Quality on mobile and console platforms.", MessageType.Warning);
@@ -191,15 +196,15 @@ namespace UnityEditor.Rendering.PostProcessing
                 {
                     EditorGUILayout.PropertyField(m_FxaaFastMode);
                     EditorGUILayout.PropertyField(m_FxaaKeepAlpha);
+                    EditorGUILayout.PropertyField(m_FxaaSubpixelBlending);
 
                     if (!m_FxaaFastMode.boolValue && EditorUtilities.isTargetingConsolesOrMobiles)
                         EditorGUILayout.HelpBox("For performance reasons it is recommended to use Fast Mode on mobile and console platforms.", MessageType.Warning);
                 }
 
-                // Civitates: final-pass sharpening, for the modes whose finished picture the final pass reads
-                if (m_AntialiasingMode.intValue == (int)PostProcessLayer.Antialiasing.None
-                    || m_AntialiasingMode.intValue == (int)PostProcessLayer.Antialiasing.SubpixelMorphologicalAntialiasing)
-                    EditorGUILayout.PropertyField(m_Sharpening, EditorUtilities.GetContent("Sharpening|Contrast-adaptive sharpening after the anti-aliasing (0 = off). It backs off on edges that already span most of the range between black and white."));
+                // Civitates: final-pass sharpening without anti-aliasing (SMAA has its own value above)
+                if (m_AntialiasingMode.intValue == (int)PostProcessLayer.Antialiasing.None)
+                    EditorGUILayout.PropertyField(m_SharpeningWithoutAntialiasing, EditorUtilities.GetContent("Sharpening|Contrast-adaptive sharpening of the finished picture (0 = off). It backs off on edges that already span most of the range between black and white."));
             }
             EditorGUI.indentLevel--;
 

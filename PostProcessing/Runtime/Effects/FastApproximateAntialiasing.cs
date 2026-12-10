@@ -24,5 +24,15 @@ namespace UnityEngine.Rendering.PostProcessing
         /// </summary>
         [Tooltip("Keep alpha channel. This will slightly lower the effect quality but allows rendering against a transparent background.")]
         public bool keepAlpha = false;
+
+        /// <summary>
+        /// Civitates: how strongly FXAA blends away detail smaller than a pixel. 0 (our default)
+        /// switches this blend off and leaves only the smoothing along edges, 0.75 is the default
+        /// of the FXAA reference code, 1 is what this package used as a fixed value (softest
+        /// picture, calmest thin lines).
+        /// </summary>
+        [Range(0f, 1f)]
+        [Tooltip("How strongly FXAA blends away detail smaller than a pixel. 0 = only edges are smoothed, 0.75 = the FXAA default, 1 = softest picture and calmest thin lines (the package's former fixed value).")]
+        public float subpixelBlending = 0f;
     }
 }

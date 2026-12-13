@@ -19,6 +19,9 @@ namespace UnityEngine.Rendering.PostProcessing
 
         readonly int[] m_SampleCount = { 4, 6, 10, 8, 12 };
 
+        static readonly int k_FoliageNormals = Shader.PropertyToID("_AOFoliageNormals");
+        static readonly int k_SoftFoliageFade = Shader.PropertyToID("_AOSoftFoliageFade");
+
         enum Pass
         {
             OcclusionEstimationForward,
@@ -97,6 +100,14 @@ namespace UnityEngine.Rendering.PostProcessing
             sheet.ClearKeywords();
             sheet.properties.SetVector(ShaderIDs.AOParams, new Vector4(px, py, pz, pw));
             sheet.properties.SetVector(ShaderIDs.AOColor, Color.white - m_Settings.color.value);
+
+            // Civitates: foliage pixels take the card's vertex normal from the G-buffer
+            // (ScalableAO.hlsl, SampleAONormal). Only a deferred camera has its own G-buffer.
+            sheet.properties.SetFloat(k_FoliageNormals, context.camera.actualRenderingPath == RenderingPath.DeferredShading ? 1f : 0f);
+            // ... fading to the depth normal between these camera distances
+            float fadeStart = m_Settings.softFoliageStart.value;
+            float fadeLength = Mathf.Max(m_Settings.softFoliageEnd.value - fadeStart, 1e-4f);
+            sheet.properties.SetVector(k_SoftFoliageFade, new Vector4(fadeStart, 1f / fadeLength, 0f, 0f));
 
             // In forward fog is applied at the object level in the grometry pass so we need to
             // apply it to AO as well or it'll drawn on top of the fog effect.

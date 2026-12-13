@@ -240,6 +240,80 @@ float3 ReconstructViewNormal(float2 uv)
     return n;
 }
 
+// Civitates: foliage pixels. The instanced trees (InstancedIndirectTree.shader, material toggle
+// "AO: Soft Foliage") write 1/3 into the G-buffer normal's alpha; the other deferred shaders write
+// 1 (the 2-bit channel stores 0, 1/3, 2/3, 1 exactly, and the decals blending into the terrain
+// normals never take it below 2/3). A foliage card is a few large triangles folded or drooped to
+// read as one soft branch: the depth normal sees every facet, and the occlusion changed from
+// facet to facet in hard wedges (radial spokes on the star cards, creases on the bent cards).
+// On marked pixels the AO takes the card's own vertex normal from the G-buffer instead, turned
+// toward the camera (the cards are double-sided and the G-buffer keeps the front normal on back
+// faces). Everything else keeps the depth normal, so buildings, terrain and units are unchanged.
+//
+// The soft normal fades out with distance (AO settings "Soft Foliage Start / End", in metres from
+// the camera): close up the facets read as hard wedges, from afar they give a forest its depth.
+// Between the two distances the AO normal is a blend of both and the cone scales with it.
+static const float kFoliageMark = 1.0 / 3.0;
+static const float kFoliageCone = 0.25; // sine of the lowest occluder elevation that counts on foliage (about 14.5 deg)
+
+// 1 when the camera renders deferred (set by ScalableAO.cs): only then is the G-buffer this
+// camera's own.
+float _AOFoliageNormals;
+// x = eye depth where the soft foliage starts to fade, y = 1 / fade length (set by ScalableAO.cs)
+float2 _AOSoftFoliageFade;
+
+half SampleFoliageMask(float2 uv, out float3 worldNormal)
+{
+    worldNormal = float3(0.0, 1.0, 0.0);
+    half isFoliage = 0.0;
+    UNITY_BRANCH
+    if (_AOFoliageNormals > 0.5)
+    {
+        float4 g = SAMPLE_TEXTURE2D_LOD(_CameraGBufferTexture2, sampler_CameraGBufferTexture2, uv, 0);
+        worldNormal = g.xyz * 2.0 - 1.0;
+        isFoliage = abs(g.a - kFoliageMark) < 0.1 ? 1.0 : 0.0;
+    }
+    return isFoliage;
+}
+
+// View-space AO normal (same space and convention as ReconstructViewNormal) and how soft it is:
+// 1 = the card's own normal (marked foliage, close), 0 = the depth normal (everything else, and
+// foliage beyond the fade), a blend in between.
+float3 SampleAONormal(float2 uv, out half foliage)
+{
+    float3 worldNormal;
+    half mark = SampleFoliageMask(uv, worldNormal);
+    foliage = 0.0;
+    float3 soft = float3(0.0, 0.0, -1.0);
+    UNITY_BRANCH
+    if (mark > 0.5)
+    {
+        float2 p11_22 = float2(unity_CameraProjection._11, unity_CameraProjection._22);
+        float2 p13_31 = float2(unity_CameraProjection._13, unity_CameraProjection._23);
+        float eyeDepth = DeviceToEyeDepth(SampleDeviceDepth(uv));
+        foliage = 1.0 - saturate((eyeDepth - _AOSoftFoliageFade.x) * _AOSoftFoliageFade.y);
+
+        soft = mul((float3x3)unity_WorldToCamera, worldNormal);
+        float len = length(soft);
+        soft = len > 1e-4 ? soft / len : float3(0.0, 0.0, -1.0);
+        // face the camera, as ReconstructViewNormal does
+        float3 pC = ReconstructViewPos(uv, eyeDepth, p11_22, p13_31);
+        if (dot(soft, pC) > 0.0)
+            soft = -soft;
+    }
+
+    float3 n = soft;
+    UNITY_BRANCH
+    if (foliage < 1.0)
+    {
+        n = ReconstructViewNormal(uv);
+        // both normals face the camera, so the blend never cancels out
+        if (foliage > 0.0)
+            n = normalize(lerp(n, soft, foliage));
+    }
+    return n;
+}
+
 float3 SampleNormal(float2 uv)
 {
 #if defined(SOURCE_GBUFFER)
@@ -252,15 +326,22 @@ float3 SampleNormal(float2 uv)
     return norm;
 #else
     // Depth-derived geometric normal instead of _CameraDepthNormalsTexture
-    // (see ReconstructViewNormal). Same convention as the old
+    // (see ReconstructViewNormal), or the card's vertex normal on foliage
+    // (see SampleAONormal). Same convention as the old
     // DecodeViewNormalStereo(cdn) * float3(1, 1, -1) result.
-    return ReconstructViewNormal(uv);
+    half foliage;
+    return SampleAONormal(uv, foliage);
 #endif
 }
 
-float SampleDepthNormal(float2 uv, out float3 normal)
+float SampleDepthNormal(float2 uv, out float3 normal, out half foliage)
 {
+#if defined(SOURCE_GBUFFER)
+    foliage = 0.0;
     normal = SampleNormal(UnityStereoTransformScreenSpaceTex(uv));
+#else
+    normal = SampleAONormal(UnityStereoTransformScreenSpaceTex(uv), foliage);
+#endif
     return SampleDepth(uv);
 }
 
@@ -301,7 +382,17 @@ float4 FragAO(VaryingsDefault i) : SV_Target
 
     // View space normal and depth
     float3 norm_o;
-    float depth_o = SampleDepthNormal(uv, norm_o);
+    half foliage;
+    float depth_o = SampleDepthNormal(uv, norm_o, foliage);
+
+    // Civitates: on foliage the card's vertex normal is the average of its facets, so the
+    // card's own surface rises above that plane by up to the fold/droop angle and would
+    // shadow itself (without this the foliage came out about 1.4x as dark as before, all of
+    // it self-occlusion). Occluders below this elevation don't count there, higher ones count
+    // by how far they rise above it: the tiers and needles above still darken. 0.25 keeps the
+    // foliage's overall AO at the old strength (measured on the sketch spruce, 2026-12-12).
+    // Scaled by how soft the normal is (SampleAONormal): none on faceted foliage.
+    float cone = foliage * kFoliageCone;
 
     // Reconstruct the view-space position.
     float3 vpos_o = ReconstructViewPos(uv, depth_o, p11_22, p13_31);
@@ -334,7 +425,7 @@ float4 FragAO(VaryingsDefault i) : SV_Target
         float3 v_s2 = vpos_s2 - vpos_o;
 
         // Estimate the obscurance value
-        float a1 = max(dot(v_s2, norm_o) - kBeta * depth_o, 0.0);
+        float a1 = max(dot(v_s2, norm_o) - kBeta * depth_o - cone * length(v_s2), 0.0);
         float a2 = dot(v_s2, v_s2) + EPSILON;
         ao += a1 / a2;
     }

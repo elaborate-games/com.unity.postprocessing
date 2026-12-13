@@ -16,6 +16,7 @@ namespace UnityEditor.Rendering.PostProcessing
         SerializedParameterOverride m_SampleCount;
         SerializedParameterOverride m_Resolution;
         SerializedParameterOverride m_Radius;
+        SerializedParameterOverride m_SoftFoliageStart, m_SoftFoliageEnd;
 
         public override void OnEnable()
         {
@@ -30,6 +31,8 @@ namespace UnityEditor.Rendering.PostProcessing
             m_SampleCount = FindParameterOverride(x => x.sampleCount);
             m_Resolution = FindParameterOverride(x => x.resolution);
             m_Radius = FindParameterOverride(x => x.radius);
+            m_SoftFoliageStart = FindParameterOverride(x => x.softFoliageStart);
+            m_SoftFoliageEnd = FindParameterOverride(x => x.softFoliageEnd);
         }
 
         public override void OnInspectorGUI()
@@ -60,6 +63,8 @@ namespace UnityEditor.Rendering.PostProcessing
                 PropertyField(m_Quality);
                 PropertyField(m_SampleCount);
                 PropertyField(m_Resolution);
+                PropertyField(m_SoftFoliageStart);
+                PropertyField(m_SoftFoliageEnd);
             }
 
             if (isVolumetricOn)

@@ -201,17 +201,17 @@ namespace UnityEngine.Rendering.PostProcessing
         public ScalableAOResolutionParameter resolution = new ScalableAOResolutionParameter { value = ScalableAOResolution.FromQuality };
 
         /// <summary>
-        /// Civitates: distance from the camera (metres) where foliage marked "AO: Soft Foliage"
+        /// Civitates: distance from the camera (world units) where foliage marked "AO: Soft Foliage"
         /// starts to lose its soft normals. Closer foliage is fully soft.
         /// </summary>
-        [Min(0f), Tooltip("Distance from the camera (metres) where foliage with \"AO: Soft Foliage\" on starts to fade from soft to faceted shading. Closer foliage is fully soft.")]
+        [Min(0f), Tooltip("Distance from the camera (world units) where foliage with \"AO: Soft Foliage\" on starts to fade from soft to faceted shading. Closer foliage is fully soft.")]
         public FloatParameter softFoliageStart = new FloatParameter { value = 8f };
 
         /// <summary>
-        /// Civitates: distance from the camera (metres) where foliage marked "AO: Soft Foliage"
+        /// Civitates: distance from the camera (world units) where foliage marked "AO: Soft Foliage"
         /// is fully faceted again, as with the toggle off.
         /// </summary>
-        [Min(0f), Tooltip("Distance from the camera (metres) where foliage with \"AO: Soft Foliage\" on is fully faceted again, as with the toggle off. Equal to Start: a hard switch.")]
+        [Min(0f), Tooltip("Distance from the camera (world units) where foliage with \"AO: Soft Foliage\" on is fully faceted again, as with the toggle off. Equal to Start: a hard switch.")]
         public FloatParameter softFoliageEnd = new FloatParameter { value = 16f };
 
         // SRPs can call this method without a context set (see HDRP).

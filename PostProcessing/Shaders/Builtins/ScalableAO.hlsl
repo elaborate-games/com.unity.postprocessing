@@ -250,7 +250,7 @@ float3 ReconstructViewNormal(float2 uv)
 // toward the camera (the cards are double-sided and the G-buffer keeps the front normal on back
 // faces). Everything else keeps the depth normal, so buildings, terrain and units are unchanged.
 //
-// The soft normal fades out with distance (AO settings "Soft Foliage Start / End", in metres from
+// The soft normal fades out with distance (AO settings "Soft Foliage Start / End", in world units from
 // the camera): close up the facets read as hard wedges, from afar they give a forest its depth.
 // Between the two distances the AO normal is a blend of both and the cone scales with it.
 static const float kFoliageMark = 1.0 / 3.0;

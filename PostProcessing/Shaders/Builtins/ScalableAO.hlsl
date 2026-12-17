@@ -260,7 +260,8 @@ static const float kFoliageCone = 0.25; // sine of the lowest occluder elevation
 // its depth normal (its shading normal lacks the coast banks), but up close occluders rising less than about 11.5 deg
 // above it don't count: the gentle relief of the heightmap (gullies, beach ripples) and the creases between the
 // mesh's facets read as dark branching lines and wedges in the occlusion though the lit surface looks smooth.
-// Buildings, trees and cliffs rise far steeper and still darken the ground. Same distance fade as the soft foliage.
+// Buildings, trees and cliffs rise far steeper and still darken the ground. Not faded with distance like the soft
+// foliage: the AO radius grows with the zoom, so at the strategic zoom the gentle relief drew the same dark lines.
 // Decals blending over the terrain keep 2/3 except where fully opaque (back to 1: normal AO there).
 static const float kTerrainMark = 2.0 / 3.0;
 static const float kTerrainCone = 0.2;
@@ -297,13 +298,8 @@ float3 SampleAONormal(float2 uv, out half foliage, out half terrain)
     half mark = SampleFoliageMask(uv, worldNormal, terrainMark);
     foliage = 0.0;
     terrain = 0.0;
-    // soft terrain: only the cone (FragAO), faded with distance like the foliage
-    UNITY_BRANCH
-    if (terrainMark > 0.5)
-    {
-        float eyeDepth = DeviceToEyeDepth(SampleDeviceDepth(uv));
-        terrain = 1.0 - saturate((eyeDepth - _AOSoftFoliageFade.x) * _AOSoftFoliageFade.y);
-    }
+    // soft terrain: only the cone (FragAO), at every distance
+    terrain = terrainMark;
     float3 soft = float3(0.0, 0.0, -1.0);
     UNITY_BRANCH
     if (mark > 0.5)

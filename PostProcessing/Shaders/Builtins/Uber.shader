@@ -13,15 +13,15 @@ Shader "Hidden/PostProcessing/Uber"
         // the following keywords are handled in API specific SubShaders below
         // #pragma multi_compile __ COLOR_GRADING_LDR_2D COLOR_GRADING_HDR_2D COLOR_GRADING_HDR_3D
         // #pragma multi_compile __ STEREO_INSTANCING_ENABLED STEREO_DOUBLEWIDE_TARGET
-        
+
         #pragma vertex VertUVTransform
         #pragma fragment FragUber
-    
-        #include "../StdLib.hlsl"
-        #include "../Colors.hlsl"
-        #include "../Sampling.hlsl"
-        #include "Distortion.hlsl"
-        #include "Dithering.hlsl"
+
+        #include "Packages/com.unity.postprocessing/PostProcessing/Shaders/StdLib.hlsl"
+        #include "Packages/com.unity.postprocessing/PostProcessing/Shaders/Colors.hlsl"
+        #include "Packages/com.unity.postprocessing/PostProcessing/Shaders/Sampling.hlsl"
+        #include "Packages/com.unity.postprocessing/PostProcessing/Shaders/Builtins/Distortion.hlsl"
+        #include "Packages/com.unity.postprocessing/PostProcessing/Shaders/Builtins/Dithering.hlsl"
 
         #define MAX_CHROMATIC_SAMPLES 16
 
@@ -275,7 +275,7 @@ Shader "Hidden/PostProcessing/Uber"
         Pass
         {
             HLSLPROGRAM
-                #pragma exclude_renderers gles vulkan switch
+                #pragma exclude_renderers gles vulkan webgpu switch
 
                 #pragma multi_compile __ COLOR_GRADING_LDR_2D COLOR_GRADING_HDR_2D COLOR_GRADING_HDR_3D
                 #pragma multi_compile __ STEREO_INSTANCING_ENABLED STEREO_DOUBLEWIDE_TARGET
@@ -290,14 +290,14 @@ Shader "Hidden/PostProcessing/Uber"
         Pass
         {
             HLSLPROGRAM
-                #pragma only_renderers vulkan switch
+                #pragma only_renderers vulkan webgpu switch
 
                 #pragma multi_compile __ COLOR_GRADING_LDR_2D COLOR_GRADING_HDR_2D COLOR_GRADING_HDR_3D
                 #pragma multi_compile __ STEREO_DOUBLEWIDE_TARGET // disabled for Vulkan because of shader compiler issues in older Unity versions: STEREO_INSTANCING_ENABLED
             ENDHLSL
         }
     }
-    
+
     SubShader
     {
         Cull Off ZWrite Off ZTest Always

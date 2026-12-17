@@ -1,5 +1,5 @@
 using System;
-using System.Net.NetworkInformation;
+using UnityEngine.Experimental.Rendering;
 
 namespace UnityEngine.Rendering.PostProcessing
 {
@@ -58,13 +58,13 @@ namespace UnityEngine.Rendering.PostProcessing
     /// A volume parameter holding a <see cref="AmbientOcclusionMode"/> value.
     /// </summary>
     [Serializable]
-    public sealed class AmbientOcclusionModeParameter : ParameterOverride<AmbientOcclusionMode> {}
+    public sealed class AmbientOcclusionModeParameter : ParameterOverride<AmbientOcclusionMode> { }
 
     /// <summary>
     /// A volume parameter holding a <see cref="AmbientOcclusionQuality"/> value.
     /// </summary>
     [Serializable]
-    public sealed class AmbientOcclusionQualityParameter : ParameterOverride<AmbientOcclusionQuality> {}
+    public sealed class AmbientOcclusionQualityParameter : ParameterOverride<AmbientOcclusionQuality> { }
 
     /// <summary>
     /// Resolution of the <see cref="AmbientOcclusionMode.ScalableAmbientObscurance"/> occlusion
@@ -162,6 +162,12 @@ namespace UnityEngine.Rendering.PostProcessing
         [Range(1f, 10f), Tooltip("This modifies the thickness of occluders. It increases the size of dark areas and also introduces a dark halo around objects.")]
         public FloatParameter thicknessModifier = new FloatParameter { value = 1f };
 
+        /// <summary>
+        /// Add a bias distance to sampled depth in AO to reduce self-shadowing aliasing artifacts.
+        /// </summary>
+        [Range(0f, 0.001f), Tooltip("Add a bias distance to sampled depth in AO to reduce self-shadowing aliasing artifacts. ")]
+        public FloatParameter zBias = new FloatParameter { value = 0.0001f };
+
         // HDRP-only parameters
 
         /// <summary>
@@ -235,7 +241,7 @@ namespace UnityEngine.Rendering.PostProcessing
                 if (context != null)
                 {
                     state &= context.resources.shaders.scalableAO
-                          && context.resources.shaders.scalableAO.isSupported;
+                        && context.resources.shaders.scalableAO.isSupported;
                 }
             }
             else if (mode.value == AmbientOcclusionMode.MultiScaleVolumetricObscurance)
@@ -243,18 +249,25 @@ namespace UnityEngine.Rendering.PostProcessing
                 if (context != null)
                 {
                     state &= context.resources.shaders.multiScaleAO
-                          && context.resources.shaders.multiScaleAO.isSupported
-                          && context.resources.computeShaders.multiScaleAODownsample1
-                          && context.resources.computeShaders.multiScaleAODownsample2
-                          && context.resources.computeShaders.multiScaleAORender
-                          && context.resources.computeShaders.multiScaleAOUpsample;
+                        && context.resources.shaders.multiScaleAO.isSupported
+                        && context.resources.computeShaders.multiScaleAODownsample1
+                        && context.resources.computeShaders.multiScaleAODownsample2
+                        && context.resources.computeShaders.multiScaleAORender
+                        && context.resources.computeShaders.multiScaleAOUpsample;
                 }
 
                 state &= SystemInfo.supportsComputeShaders
-                      && !RuntimeUtilities.isAndroidOpenGL
-                      && RenderTextureFormat.RFloat.IsSupported()
-                      && RenderTextureFormat.RHalf.IsSupported()
-                      && RenderTextureFormat.R8.IsSupported();
+                    && !RuntimeUtilities.isOpenGLES
+                    && !RuntimeUtilities.isWebNonWebGPU
+#if UNITY_2023_2_OR_NEWER
+                    && SystemInfo.IsFormatSupported(GraphicsFormat.R32_SFloat, GraphicsFormatUsage.Render)
+                    && SystemInfo.IsFormatSupported(GraphicsFormat.R16_SFloat, GraphicsFormatUsage.Render)
+                    && SystemInfo.IsFormatSupported(GraphicsFormat.R8_UNorm, GraphicsFormatUsage.Render);
+#else
+                    && SystemInfo.IsFormatSupported(GraphicsFormat.R32_SFloat, FormatUsage.Render)
+                    && SystemInfo.IsFormatSupported(GraphicsFormat.R16_SFloat, FormatUsage.Render)
+                    && SystemInfo.IsFormatSupported(GraphicsFormat.R8_UNorm, FormatUsage.Render);
+#endif
             }
 
             return state;
@@ -269,7 +282,7 @@ namespace UnityEngine.Rendering.PostProcessing
         void CompositeAmbientOnly(PostProcessRenderContext context);
         void Release();
     }
-    
+
     [UnityEngine.Scripting.Preserve]
     internal sealed class AmbientOcclusionRenderer : PostProcessEffectRenderer<AmbientOcclusion>
     {

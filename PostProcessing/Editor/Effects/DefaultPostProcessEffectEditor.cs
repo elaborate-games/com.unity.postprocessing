@@ -13,7 +13,7 @@ namespace UnityEditor.Rendering.PostProcessing
     public class DefaultPostProcessEffectEditor : PostProcessEffectBaseEditor
     {
         List<SerializedParameterOverride> m_Parameters;
-        
+
         /// <summary>
         /// Called when the editor is initialized.
         /// </summary>
@@ -23,11 +23,9 @@ namespace UnityEditor.Rendering.PostProcessing
 
             var fields = target.GetType()
                 .GetFields(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)
-                .Where(t => t.FieldType.IsSubclassOf(typeof(ParameterOverride)) && t.Name != "enabled")
-                .Where(t =>
-                    (t.IsPublic && t.GetCustomAttributes(typeof(NonSerializedAttribute), false).Length == 0)
-                    || (t.GetCustomAttributes(typeof(UnityEngine.SerializeField), false).Length > 0)
-                )
+                .Where(t => t.FieldType.IsSubclassOf(typeof(ParameterOverride)) && t.Name != "enabled" && ((t.IsPublic && t.GetCustomAttributes(typeof(NonSerializedAttribute), false).Length == 0)
+                    || (t.GetCustomAttributes(typeof(UnityEngine.SerializeField), false).Length > 0))
+)
                 .ToList();
 
             foreach (var field in fields)

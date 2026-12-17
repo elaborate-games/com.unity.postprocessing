@@ -10,6 +10,10 @@ using UnityEngine.Assertions;
 using UnityEditor;
 #endif
 
+#if UNITY_6000_5_OR_NEWER
+using UnityEngine.Assemblies;
+#endif
+
 namespace UnityEngine.Rendering.PostProcessing
 {
     using SceneManagement;
@@ -244,9 +248,9 @@ namespace UnityEngine.Rendering.PostProcessing
                 {
                     new Vector3(-1f, -1f, 0f),
                     new Vector3(-1f,  3f, 0f),
-                    new Vector3( 3f, -1f, 0f)
+                    new Vector3(3f, -1f, 0f)
                 });
-                s_FullscreenTriangle.SetIndices(new [] { 0, 1, 2 }, MeshTopology.Triangles, 0, false);
+                s_FullscreenTriangle.SetIndices(new[] { 0, 1, 2 }, MeshTopology.Triangles, 0, false);
                 s_FullscreenTriangle.UploadMeshData(false);
 
                 return s_FullscreenTriangle;
@@ -381,6 +385,11 @@ namespace UnityEngine.Rendering.PostProcessing
             }
         }
 
+        internal static bool isValidResources()
+        {
+            return s_Resources != null;
+        }
+
         internal static void UpdateResources(PostProcessResources resources)
         {
             Destroy(s_CopyMaterial);
@@ -411,11 +420,34 @@ namespace UnityEngine.Rendering.PostProcessing
         /// </remarks>
         public static void SetRenderTargetWithLoadStoreAction(this CommandBuffer cmd, RenderTargetIdentifier rt, RenderBufferLoadAction loadAction, RenderBufferStoreAction storeAction)
         {
-            #if UNITY_2018_2_OR_NEWER
+#if UNITY_2018_2_OR_NEWER
             cmd.SetRenderTarget(rt, loadAction, storeAction);
-            #else
+#else
             cmd.SetRenderTarget(rt);
-            #endif
+#endif
+        }
+
+        /// <summary>
+        /// Sets the current render target using specified <see cref="RenderBufferLoadAction"/>.
+        /// </summary>
+        /// <param name="cmd">The command buffer to set the render target on</param>
+        /// <param name="rt">The render target to set</param>
+        /// <param name="loadAction">The load action</param>
+        /// <param name="storeAction">The store action</param>
+        /// <param name="depthLoadAction">The load action for the depth/stencil part of rt</param>
+        /// <param name="depthStoreAction">The store action for the depth/stencil part of rt</param>
+        /// <remarks>
+        /// <see cref="RenderBufferLoadAction"/> are only used on Unity 2018.2 or newer.
+        /// </remarks>
+        public static void SetRenderTargetWithLoadStoreAction(this CommandBuffer cmd, RenderTargetIdentifier rt,
+            RenderBufferLoadAction loadAction, RenderBufferStoreAction storeAction,
+            RenderBufferLoadAction depthLoadAction, RenderBufferStoreAction depthStoreAction)
+        {
+#if UNITY_2018_2_OR_NEWER
+            cmd.SetRenderTarget(rt, loadAction, storeAction, depthLoadAction, depthStoreAction);
+#else
+            cmd.SetRenderTarget(rt);
+#endif
         }
 
         /// <summary>
@@ -432,11 +464,11 @@ namespace UnityEngine.Rendering.PostProcessing
             RenderTargetIdentifier color, RenderBufferLoadAction colorLoadAction, RenderBufferStoreAction colorStoreAction,
             RenderTargetIdentifier depth, RenderBufferLoadAction depthLoadAction, RenderBufferStoreAction depthStoreAction)
         {
-            #if UNITY_2018_2_OR_NEWER
+#if UNITY_2018_2_OR_NEWER
             cmd.SetRenderTarget(color, colorLoadAction, colorStoreAction, depth, depthLoadAction, depthStoreAction);
-            #else
+#else
             cmd.SetRenderTarget(color, depth);
-            #endif
+#endif
         }
 
         /// <summary>
@@ -447,10 +479,12 @@ namespace UnityEngine.Rendering.PostProcessing
         /// <param name="destination">The destination render target</param>
         /// <param name="clear">Should the destination target be cleared?</param>
         /// <param name="viewport">An optional viewport to consider for the blit</param>
-        public static void BlitFullscreenTriangle(this CommandBuffer cmd, RenderTargetIdentifier source, RenderTargetIdentifier destination, bool clear = false, Rect? viewport = null)
+        /// <param name="preserveDepth">Should the depth buffer be preserved?</param>
+        public static void BlitFullscreenTriangle(this CommandBuffer cmd, RenderTargetIdentifier source, RenderTargetIdentifier destination, bool clear = false, Rect? viewport = null, bool preserveDepth = false)
         {
             cmd.SetGlobalTexture(ShaderIDs.MainTex, source);
-            cmd.SetRenderTargetWithLoadStoreAction(destination, viewport == null ? LoadAction.DontCare : LoadAction.Load, StoreAction.Store);
+            var colorLoad = viewport == null ? LoadAction.DontCare : LoadAction.Load;
+            cmd.SetRenderTargetWithLoadStoreAction(destination, colorLoad, StoreAction.Store, preserveDepth ? LoadAction.Load : colorLoad, StoreAction.Store);
 
             if (viewport != null)
                 cmd.SetViewport(viewport.Value);
@@ -471,17 +505,21 @@ namespace UnityEngine.Rendering.PostProcessing
         /// <param name="pass">The pass from the material to use</param>
         /// <param name="loadAction">The load action for this blit</param>
         /// <param name="viewport">An optional viewport to consider for the blit</param>
-        public static void BlitFullscreenTriangle(this CommandBuffer cmd, RenderTargetIdentifier source, RenderTargetIdentifier destination, PropertySheet propertySheet, int pass, RenderBufferLoadAction loadAction, Rect? viewport = null)
+        /// <param name="preserveDepth">Should the depth buffer be preserved?</param>
+        public static void BlitFullscreenTriangle(this CommandBuffer cmd, RenderTargetIdentifier source, RenderTargetIdentifier destination, PropertySheet propertySheet, int pass, RenderBufferLoadAction loadAction, Rect? viewport = null, bool preserveDepth = false)
         {
             cmd.SetGlobalTexture(ShaderIDs.MainTex, source);
-            #if UNITY_2018_2_OR_NEWER
+#if UNITY_2018_2_OR_NEWER
             bool clear = (loadAction == LoadAction.Clear);
-            if(clear)
+            if (clear)
                 loadAction = LoadAction.DontCare;
-            #else
+#else
             bool clear = false;
-            #endif
-            cmd.SetRenderTargetWithLoadStoreAction(destination, viewport == null ? loadAction : LoadAction.Load, StoreAction.Store);
+#endif
+            if (viewport != null)
+                loadAction = LoadAction.Load;
+
+            cmd.SetRenderTargetWithLoadStoreAction(destination, loadAction, StoreAction.Store, preserveDepth ? LoadAction.Load : loadAction, StoreAction.Store);
 
             if (viewport != null)
                 cmd.SetViewport(viewport.Value);
@@ -502,13 +540,15 @@ namespace UnityEngine.Rendering.PostProcessing
         /// <param name="pass">The pass from the material to use</param>
         /// <param name="clear">Should the destination target be cleared?</param>
         /// <param name="viewport">An optional viewport to consider for the blit</param>
-        public static void BlitFullscreenTriangle(this CommandBuffer cmd, RenderTargetIdentifier source, RenderTargetIdentifier destination, PropertySheet propertySheet, int pass, bool clear = false, Rect? viewport = null)
+        /// <param name="preserveDepth">Should the depth buffer be preserved?</param>
+        public static void BlitFullscreenTriangle(this CommandBuffer cmd, RenderTargetIdentifier source, RenderTargetIdentifier destination, PropertySheet propertySheet, int pass, bool clear = false, Rect? viewport = null, bool preserveDepth = false)
         {
-            #if UNITY_2018_2_OR_NEWER
-            cmd.BlitFullscreenTriangle(source, destination, propertySheet, pass, clear ? LoadAction.Clear : LoadAction.DontCare, viewport);
-            #else
+#if UNITY_2018_2_OR_NEWER
+            cmd.BlitFullscreenTriangle(source, destination, propertySheet, pass, clear ? LoadAction.Clear : LoadAction.DontCare, viewport, preserveDepth);
+#else
             cmd.SetGlobalTexture(ShaderIDs.MainTex, source);
-            cmd.SetRenderTargetWithLoadStoreAction(destination, viewport == null ? LoadAction.DontCare : LoadAction.Load, StoreAction.Store);
+            var loadAction = viewport == null ? LoadAction.DontCare : LoadAction.Load;
+            cmd.SetRenderTargetWithLoadStoreAction(destination, loadAction, StoreAction.Store, preserveDepth ? LoadAction.Load : loadAction, StoreAction.Store);
 
             if (viewport != null)
                 cmd.SetViewport(viewport.Value);
@@ -517,7 +557,7 @@ namespace UnityEngine.Rendering.PostProcessing
                 cmd.ClearRenderTarget(true, true, Color.clear);
 
             cmd.DrawMesh(fullscreenTriangle, Matrix4x4.identity, propertySheet.material, 0, pass, propertySheet.properties);
-            #endif
+#endif
         }
 
         /// <summary>
@@ -668,10 +708,10 @@ namespace UnityEngine.Rendering.PostProcessing
         /// <param name="destination">The destination render target</param>
         public static void BuiltinBlit(this CommandBuffer cmd, Rendering.RenderTargetIdentifier source, RenderTargetIdentifier destination)
         {
-            #if UNITY_2018_2_OR_NEWER
+#if UNITY_2018_2_OR_NEWER
             cmd.SetRenderTarget(destination, RenderBufferLoadAction.DontCare, RenderBufferStoreAction.Store);
             destination = BuiltinRenderTextureType.CurrentActive;
-            #endif
+#endif
             cmd.Blit(source, destination);
         }
 
@@ -685,10 +725,10 @@ namespace UnityEngine.Rendering.PostProcessing
         /// <param name="pass">The pass from the material to use</param>
         public static void BuiltinBlit(this CommandBuffer cmd, Rendering.RenderTargetIdentifier source, RenderTargetIdentifier destination, Material mat, int pass = 0)
         {
-            #if UNITY_2018_2_OR_NEWER
+#if UNITY_2018_2_OR_NEWER
             cmd.SetRenderTarget(destination, RenderBufferLoadAction.DontCare, RenderBufferStoreAction.Store);
             destination = BuiltinRenderTextureType.CurrentActive;
-            #endif
+#endif
             cmd.Blit(source, destination, mat, pass);
         }
 
@@ -729,7 +769,11 @@ namespace UnityEngine.Rendering.PostProcessing
         /// </summary>
         public static bool scriptableRenderPipelineActive
         {
-            get { return GraphicsSettings.renderPipelineAsset != null; } // 5.6+ only
+#if UNITY_2019_3_OR_NEWER
+            get { return GraphicsSettings.currentRenderPipeline != null; }
+#else
+            get { return GraphicsSettings.renderPipelineAsset != null; }
+#endif
         }
 
         /// <summary>
@@ -761,7 +805,7 @@ namespace UnityEngine.Rendering.PostProcessing
         {
             get
             {
-#if ENABLE_VR && !UNITY_2020_1_OR_NEWER
+#if (ENABLE_VR_MODULE && ENABLE_VR) && !UNITY_2020_1_OR_NEWER
                 return UnityEditorInternal.VR.VREditor.GetVREnabledOnTargetGroup(BuildPipeline.GetBuildTargetGroup(EditorUserBuildSettings.activeBuildTarget))
                     && PlayerSettings.stereoRenderingPath == UnityEditor.StereoRenderingPath.SinglePass;
 #else
@@ -784,7 +828,7 @@ namespace UnityEngine.Rendering.PostProcessing
             {
 #if UNITY_EDITOR
                 return isSinglePassStereoSelected && Application.isPlaying;
-#elif !ENABLE_VR
+#elif !(ENABLE_VR_MODULE && ENABLE_VR)
                 return false;
 #else
                 return UnityEngine.XR.XRSettings.eyeTextureDesc.vrUsage == VRTextureUsage.TwoEyes;
@@ -799,9 +843,9 @@ namespace UnityEngine.Rendering.PostProcessing
         {
             get
             {
-#if ENABLE_VR && UNITY_EDITOR && !UNITY_2020_1_OR_NEWER
+#if (ENABLE_VR_MODULE && ENABLE_VR) && UNITY_EDITOR && !UNITY_2020_1_OR_NEWER
                 return UnityEditorInternal.VR.VREditor.GetVREnabledOnTargetGroup(BuildPipeline.GetBuildTargetGroup(EditorUserBuildSettings.activeBuildTarget));
-#elif UNITY_XBOXONE || !ENABLE_VR
+#elif UNITY_XBOXONE || !(ENABLE_VR_MODULE && ENABLE_VR)
                 return false;
 #else
                 return UnityEngine.XR.XRSettings.enabled;
@@ -810,12 +854,51 @@ namespace UnityEngine.Rendering.PostProcessing
         }
 
         /// <summary>
-        /// Returns <c>true</c> if the target platform is Android and the selected API is OpenGL,
-        /// <c>false</c> otherwise.
+        /// Returns <c>true</c> if the target platform is Android and the selected API is OpenGL, <c>false</c> otherwise.
         /// </summary>
         public static bool isAndroidOpenGL
         {
             get { return Application.platform == RuntimePlatform.Android && SystemInfo.graphicsDeviceType != GraphicsDeviceType.Vulkan; }
+        }
+
+        /// <summary>
+        /// Returns <c>true</c> if the selected API is OpenGLES, <c>false</c> otherwise.
+        /// </summary>
+        public static bool isOpenGLES
+        {
+            get { return (SystemInfo.graphicsDeviceType == GraphicsDeviceType.OpenGLES3
+#if !UNITY_2023_1_OR_NEWER
+                          || SystemInfo.graphicsDeviceType == GraphicsDeviceType.OpenGLES2
+#endif
+                          ); }
+        }
+
+        /// <summary>
+        /// Returns <c>true</c> if the target platform is WebGL, <c>false</c> otherwise.
+        /// </summary>
+        public static bool isWebNonWebGPU
+        {
+            get
+            {
+#if UNITY_EDITOR
+    #if UNITY_WEBGL
+        #if UNITY_2023_2_OR_NEWER
+                return PlayerSettings.GetGraphicsAPIs(BuildTarget.WebGL).First() != GraphicsDeviceType.WebGPU;
+        #else
+                return true;
+        #endif
+    #else
+                return false;
+    #endif
+#else
+                return Application.platform == RuntimePlatform.WebGLPlayer
+    #if UNITY_2023_2_OR_NEWER
+                    && SystemInfo.graphicsDeviceType != GraphicsDeviceType.WebGPU
+    #endif
+                    ;
+#endif
+
+            }
         }
 
         /// <summary>
@@ -825,16 +908,16 @@ namespace UnityEngine.Rendering.PostProcessing
         {
             get
             {
-#if UNITY_ANDROID || UNITY_IPHONE || UNITY_TVOS || UNITY_SWITCH || UNITY_EDITOR
+#if !UNITY_2019_3_OR_NEWER && (UNITY_ANDROID || UNITY_IPHONE || UNITY_TVOS || UNITY_EDITOR)
                 RenderTextureFormat format = RenderTextureFormat.RGB111110Float;
 #if UNITY_EDITOR
                 var target = EditorUserBuildSettings.activeBuildTarget;
-                if (target != BuildTarget.Android && target != BuildTarget.iOS && target != BuildTarget.tvOS && target != BuildTarget.Switch)
+                if (target != BuildTarget.Android && target != BuildTarget.iOS && target != BuildTarget.tvOS)
                     return RenderTextureFormat.DefaultHDR;
 #endif // UNITY_EDITOR
                 if (format.IsSupported())
                     return format;
-#endif // UNITY_ANDROID || UNITY_IPHONE || UNITY_TVOS || UNITY_SWITCH || UNITY_EDITOR
+#endif // #if !UNITY_2019_3_OR_NEWER && (UNITY_ANDROID || UNITY_IPHONE || UNITY_TVOS || UNITY_EDITOR)
                 return RenderTextureFormat.DefaultHDR;
             }
         }
@@ -847,9 +930,20 @@ namespace UnityEngine.Rendering.PostProcessing
         public static bool isFloatingPointFormat(RenderTextureFormat format)
         {
             return format == RenderTextureFormat.DefaultHDR || format == RenderTextureFormat.ARGBHalf || format == RenderTextureFormat.ARGBFloat ||
-                   format == RenderTextureFormat.RGFloat || format == RenderTextureFormat.RGHalf ||
-                   format == RenderTextureFormat.RFloat || format == RenderTextureFormat.RHalf ||
-                   format == RenderTextureFormat.RGB111110Float;
+                format == RenderTextureFormat.RGFloat || format == RenderTextureFormat.RGHalf ||
+                format == RenderTextureFormat.RFloat || format == RenderTextureFormat.RHalf ||
+                format == RenderTextureFormat.RGB111110Float;
+        }
+
+        /// <summary>
+        /// Checks if a given render texture format has an alpha channel.
+        /// </summary>
+        /// <param name="format">The format to test</param>
+        /// <returns><c>true</c> if the format has an alpha channel, <c>false</c> otherwise</returns>
+        internal static bool hasAlpha(RenderTextureFormat format)
+        {
+            UnityEngine.Experimental.Rendering.GraphicsFormat gformat = UnityEngine.Experimental.Rendering.GraphicsFormatUtility.GetGraphicsFormat(format, RenderTextureReadWrite.Default);
+            return UnityEngine.Experimental.Rendering.GraphicsFormatUtility.HasAlphaChannel(gformat);
         }
 
         /// <summary>
@@ -891,7 +985,15 @@ namespace UnityEngine.Rendering.PostProcessing
             // TODO: Is there more proper way to determine this? What about SRPs?
             var gtype = SystemInfo.graphicsDeviceType;
             return camera.actualRenderingPath == RenderingPath.DeferredShading &&
-                (gtype == GraphicsDeviceType.Direct3D11 || gtype == GraphicsDeviceType.Direct3D12 || gtype == GraphicsDeviceType.XboxOne);
+                (gtype == GraphicsDeviceType.Direct3D11
+                    || gtype == GraphicsDeviceType.Direct3D12
+#if UNITY_GAMECORE
+                    || gtype == GraphicsDeviceType.GameCoreXboxSeries
+                    || gtype == GraphicsDeviceType.GameCoreXboxOne
+#endif
+                    || gtype == GraphicsDeviceType.XboxOne
+                    || gtype == GraphicsDeviceType.XboxOneD3D12
+                );
         }
 
         /// <summary>
@@ -950,7 +1052,17 @@ namespace UnityEngine.Rendering.PostProcessing
                 && layer.antialiasingMode == PostProcessLayer.Antialiasing.TemporalAntialiasing
                 && layer.temporalAntialiasing.IsSupported();
         }
-
+#if UNITY_2017_3_OR_NEWER
+        /// <summary>
+        /// Checks if dynamic resolution is enabled on a given camera.
+        /// </summary>
+        /// <param name="camera">The camera to check</param>
+        /// <returns><c>true</c> if dynamic resolution is enabled, <c>false</c> otherwise</returns>
+        public static bool IsDynamicResolutionEnabled(Camera camera)
+        {
+            return camera.allowDynamicResolution || (camera.targetTexture != null && camera.targetTexture.useDynamicScale);
+        }
+#endif
         /// <summary>
         /// Gets all scene objects in the hierarchy, including inactive objects. This method is slow
         /// on large scenes and should be used with extreme caution.
@@ -966,9 +1078,8 @@ namespace UnityEngine.Rendering.PostProcessing
             foreach (var root in roots)
             {
                 queue.Enqueue(root.transform);
-                var comp = root.GetComponent<T>();
-
-                if (comp != null)
+                
+                if (root.TryGetComponent<T>(out var comp))
                     yield return comp;
             }
 
@@ -977,9 +1088,8 @@ namespace UnityEngine.Rendering.PostProcessing
                 foreach (Transform child in queue.Dequeue())
                 {
                     queue.Enqueue(child);
-                    var comp = child.GetComponent<T>();
-
-                    if (comp != null)
+                    
+                    if (child.TryGetComponent<T>(out var comp))
                         yield return comp;
                 }
             }
@@ -1074,7 +1184,7 @@ namespace UnityEngine.Rendering.PostProcessing
             float horizFov = Math.Abs(planes.left) + Math.Abs(planes.right);
 
             var planeJitter = new Vector2(jitter.x * horizFov / context.screenWidth,
-                                          jitter.y * vertFov / context.screenHeight);
+                jitter.y * vertFov / context.screenHeight);
 
             planes.left += planeJitter.x;
             planes.right += planeJitter.x;
@@ -1105,7 +1215,11 @@ namespace UnityEngine.Rendering.PostProcessing
         {
             if (m_AssemblyTypes == null)
             {
+#if UNITY_6000_5_OR_NEWER
+                m_AssemblyTypes = CurrentAssemblies.GetLoadedAssemblies()
+#else
                 m_AssemblyTypes = AppDomain.CurrentDomain.GetAssemblies()
+#endif
                     .SelectMany(t =>
                     {
                         // Ugly hack to handle mis-versioned dlls

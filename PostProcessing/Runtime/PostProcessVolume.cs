@@ -80,7 +80,7 @@ namespace UnityEngine.Rendering.PostProcessing
         /// </summary>
         [Tooltip("Check this box to mark this volume as global. This volume's Profile will be applied to the whole Scene.")]
         public bool isGlobal = false;
-        
+
         /// <summary>
         /// The outer distance to start blending from. A value of 0 means no blending and the volume
         /// overrides will be applied immediatly upon entry.
@@ -94,7 +94,7 @@ namespace UnityEngine.Rendering.PostProcessing
         /// </summary>
         [Range(0f, 1f), Tooltip("The total weight of this Volume in the Scene. A value of 0 signifies that it will have no effect, 1 signifies full effect.")]
         public float weight = 1f;
-        
+
         /// <summary>
         /// The volume priority in the stack. Higher number means higher priority. Negative values
         /// are supported.
@@ -164,6 +164,8 @@ namespace UnityEngine.Rendering.PostProcessing
             return m_InternalProfile != null;
         }
 
+        internal int previousLayer => m_PreviousLayer;
+
         int m_PreviousLayer;
         float m_PreviousPriority;
         List<Collider> m_TempColliders;
@@ -212,7 +214,7 @@ namespace UnityEngine.Rendering.PostProcessing
 
             if (isGlobal || colliders == null)
                 return;
-            
+
 #if UNITY_EDITOR
             // Can't access the UnityEditor.Rendering.PostProcessing namespace from here, so
             // we'll get the preferred color manually
@@ -246,7 +248,7 @@ namespace UnityEngine.Rendering.PostProcessing
                 {
                     var c = (BoxCollider)collider;
                     Gizmos.DrawCube(c.center, c.size);
-                    Gizmos.DrawWireCube(c.center, c.size + invScale * blendDistance * 4f);
+                    Gizmos.DrawWireCube(c.center, c.size + 4f * blendDistance * invScale);
                 }
                 else if (type == typeof(SphereCollider))
                 {
@@ -264,7 +266,7 @@ namespace UnityEngine.Rendering.PostProcessing
 
                     // Mesh pivot should be centered or this won't work
                     Gizmos.DrawMesh(c.sharedMesh);
-                    Gizmos.DrawWireMesh(c.sharedMesh, Vector3.zero, Quaternion.identity, Vector3.one + invScale * blendDistance * 4f);
+                    Gizmos.DrawWireMesh(c.sharedMesh, Vector3.zero, Quaternion.identity, Vector3.one + 4f * blendDistance * invScale);
                 }
 
                 // Nothing for capsule (DrawCapsule isn't exposed in Gizmo), terrain, wheel and

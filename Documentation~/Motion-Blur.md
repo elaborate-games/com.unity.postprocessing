@@ -1,10 +1,8 @@
 # Motion Blur
 
-The **Motion Blur** effect blurs an image when GameObjects are moving faster than the camera’s exposure time. For more information on the Motion Blur effect, see the [Motion Blur](https://docs.unity3d.com/Manual/PostProcessing-MotionBlur.html) documentation in the Unity manual.
+The **Motion Blur** effect blurs the image in the direction of the **Camera’s** movement. This simulates the blur effect a real-world camera creates when it moves with the lens aperture open, or when it captures an object moving faster than the camera’s exposure time.
 
-
-![](images/motionblur.png)
-
+![Scene using the Motion Blur effect](images/screenshot-motionblur.png)
 
 ### Properties
 
@@ -20,11 +18,10 @@ Using a lower `Sample Count` will improve performance.
 ### Known issues and limitations
 
 - Motion blur doesn't support AR/VR.
+- Versions 7.0 to 7.5 of [Universal Render Pipeline (URP)](https://docs.unity3d.com/Packages/com.unity.render-pipelines.universal@7.5/manual/index.html) do not support this version of the Motion Blur effect. Instead, use [Motion Blur for URP](https://docs.unity3d.com/Packages/com.unity.render-pipelines.universal@latest?/manual/Post-Processing-Motion-Blur.html).
 
 ### Requirements
 
 - Motion vectors
 - Depth texture
 - Shader Model 3
-
-See the [Graphics Hardware Capabilities and Emulation](https://docs.unity3d.com/Manual/GraphicsEmulation.html) page for further details and a list of compliant hardware.

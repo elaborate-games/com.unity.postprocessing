@@ -2,7 +2,7 @@ using System.Collections.Generic;
 
 namespace UnityEngine.Rendering.PostProcessing
 {
-#if ENABLE_VR
+#if (ENABLE_VR_MODULE && ENABLE_VR)
     using XRSettings = UnityEngine.XR.XRSettings;
 #endif
 
@@ -26,7 +26,7 @@ namespace UnityEngine.Rendering.PostProcessing
             {
                 m_Camera = value;
 
-#if !UNITY_SWITCH && ENABLE_VR
+#if !UNITY_SWITCH && (ENABLE_VR_MODULE && ENABLE_VR)
                 if (m_Camera.stereoEnabled)
                 {
                     var xrDesc = XRSettings.eyeTextureDesc;
@@ -38,27 +38,12 @@ namespace UnityEngine.Rendering.PostProcessing
                         stereoRenderingMode = StereoRenderingMode.MultiPass;
 #endif
 
-#if UNITY_STANDALONE || UNITY_EDITOR
+#if UNITY_STANDALONE || UNITY_EDITOR || UNITY_PS4 || UNITY_PS5
                     if (xrDesc.dimension == TextureDimension.Tex2DArray)
                         stereoRenderingMode = StereoRenderingMode.SinglePassInstanced;
 #endif
                     if (stereoRenderingMode == StereoRenderingMode.SinglePassInstanced)
                         numberOfEyes = 2;
-
-#if UNITY_2019_1_OR_NEWER
-                    if (stereoRenderingMode == StereoRenderingMode.SinglePass)
-                    {
-                        numberOfEyes = 2;
-                        xrDesc.width /= 2;
-                        xrDesc.vrUsage = VRTextureUsage.None;
-                    }
-#else
-                    //before 2019.1 double-wide still issues two drawcalls
-                    if (stereoRenderingMode == StereoRenderingMode.SinglePass)
-                    {
-                        numberOfEyes = 1;
-                    }
-#endif
 
                     width = xrDesc.width;
                     height = xrDesc.height;
@@ -69,13 +54,7 @@ namespace UnityEngine.Rendering.PostProcessing
 
                     screenWidth = XRSettings.eyeTextureWidth;
                     screenHeight = XRSettings.eyeTextureHeight;
-
-#if UNITY_2019_1_OR_NEWER
-                    if (stereoRenderingMode == StereoRenderingMode.SinglePass)
-                        screenWidth /= 2;
-#endif
                     stereoActive = true;
-
                 }
                 else
 #endif
@@ -163,7 +142,7 @@ namespace UnityEngine.Rendering.PostProcessing
         /// <summary>
         /// The current active rendering eye (for XR).
         /// </summary>
-        public int xrActiveEye { get; private set; }
+        public int xrActiveEye { get; set; }
 
         /// <summary>
         /// The number of eyes for XR outputs.
@@ -330,7 +309,7 @@ namespace UnityEngine.Rendering.PostProcessing
         internal RenderTextureDescriptor GetDescriptor(int depthBufferBits = 0, RenderTextureFormat colorFormat = RenderTextureFormat.Default, RenderTextureReadWrite readWrite = RenderTextureReadWrite.Default)
         {
             var modifiedDesc = new RenderTextureDescriptor(m_sourceDescriptor.width, m_sourceDescriptor.height,
-                                                                                m_sourceDescriptor.colorFormat, depthBufferBits);
+                m_sourceDescriptor.colorFormat, depthBufferBits);
             modifiedDesc.dimension = m_sourceDescriptor.dimension;
             modifiedDesc.volumeDepth = m_sourceDescriptor.volumeDepth;
             modifiedDesc.vrUsage = m_sourceDescriptor.vrUsage;
@@ -342,8 +321,8 @@ namespace UnityEngine.Rendering.PostProcessing
             modifiedDesc.enableRandomWrite = m_sourceDescriptor.enableRandomWrite;
             modifiedDesc.shadowSamplingMode = m_sourceDescriptor.shadowSamplingMode;
 
-#if UNITY_2019_1_OR_NEWER     
-            if (m_Camera.allowDynamicResolution)           
+#if UNITY_2019_1_OR_NEWER
+            if (RuntimeUtilities.IsDynamicResolutionEnabled(m_Camera))
                 modifiedDesc.useDynamicScale = true;
 #endif
 
@@ -376,8 +355,8 @@ namespace UnityEngine.Rendering.PostProcessing
         /// <param name="widthOverride">Override the display width; use <c>0</c> to disable the override</param>
         /// <param name="heightOverride">Override the display height; use <c>0</c> to disable the override</param>
         public void GetScreenSpaceTemporaryRT(CommandBuffer cmd, int nameID,
-                                            int depthBufferBits = 0, RenderTextureFormat colorFormat = RenderTextureFormat.Default, RenderTextureReadWrite readWrite = RenderTextureReadWrite.Default,
-                                            FilterMode filter = FilterMode.Bilinear, int widthOverride = 0, int heightOverride = 0)
+            int depthBufferBits = 0, RenderTextureFormat colorFormat = RenderTextureFormat.Default, RenderTextureReadWrite readWrite = RenderTextureReadWrite.Default,
+            FilterMode filter = FilterMode.Bilinear, int widthOverride = 0, int heightOverride = 0)
         {
             var desc = GetDescriptor(depthBufferBits, colorFormat, readWrite);
             if (widthOverride > 0)
@@ -387,12 +366,12 @@ namespace UnityEngine.Rendering.PostProcessing
 
             //intermediates in VR are unchanged
             if (stereoActive && desc.dimension == Rendering.TextureDimension.Tex2DArray)
-               desc.dimension = Rendering.TextureDimension.Tex2D;
-            
+                desc.dimension = Rendering.TextureDimension.Tex2D;
+
 #if UNITY_2019_1_OR_NEWER
             cmd.GetTemporaryRT(nameID, desc, filter);
 #elif UNITY_2017_3_OR_NEWER
-            cmd.GetTemporaryRT(nameID, desc.width, desc.height, desc.depthBufferBits, filter, desc.colorFormat, readWrite, desc.msaaSamples, desc.enableRandomWrite, desc.memoryless, m_Camera.allowDynamicResolution);
+            cmd.GetTemporaryRT(nameID, desc.width, desc.height, desc.depthBufferBits, filter, desc.colorFormat, readWrite, desc.msaaSamples, desc.enableRandomWrite, desc.memoryless, RuntimeUtilities.IsDynamicResolutionEnabled(m_Camera));
 #else
             cmd.GetTemporaryRT(nameID, desc.width, desc.height, desc.depthBufferBits, filter, desc.colorFormat, readWrite, desc.msaaSamples, desc.enableRandomWrite, desc.memoryless);
 #endif
@@ -408,7 +387,7 @@ namespace UnityEngine.Rendering.PostProcessing
         /// <param name="heightOverride">Override the display height; use <c>0</c> to disable the override</param>
         /// <returns>A temporary render target</returns>
         public RenderTexture GetScreenSpaceTemporaryRT(int depthBufferBits = 0, RenderTextureFormat colorFormat = RenderTextureFormat.Default,
-                                                        RenderTextureReadWrite readWrite = RenderTextureReadWrite.Default, int widthOverride = 0, int heightOverride = 0)
+            RenderTextureReadWrite readWrite = RenderTextureReadWrite.Default, int widthOverride = 0, int heightOverride = 0)
         {
             var desc = GetDescriptor(depthBufferBits, colorFormat, readWrite);
             if (widthOverride > 0)
@@ -417,6 +396,44 @@ namespace UnityEngine.Rendering.PostProcessing
                 desc.height = heightOverride;
 
             return RenderTexture.GetTemporary(desc);
+        }
+
+        /// <summary>
+        /// Update current single-pass stereo state for TAA, AO, etc.
+        /// </summary>
+        /// <param name="isTAAEnabled">The enabled state of Temporal Anti-aliasing</param>
+        /// <param name="isAOEnabled">The enabled state of Ambient Occlusion</param>
+        /// <param name="isSSREnabled">The enabled state of Screen-space Reflections</param>
+        public void UpdateSinglePassStereoState(bool isTAAEnabled, bool isAOEnabled, bool isSSREnabled)
+        {
+#if UNITY_2019_1_OR_NEWER && ENABLE_VR_MODULE && ENABLE_VR
+            var xrDesc = XRSettings.eyeTextureDesc;
+            screenWidth = XRSettings.eyeTextureWidth;
+
+            if (stereoRenderingMode == StereoRenderingMode.SinglePass)
+            {
+                //For complex effects, it's more efficient to disable XR single-pass interface
+                if (isTAAEnabled || isAOEnabled || isSSREnabled)
+                {
+                    numberOfEyes = 1;
+                }
+                else
+                {
+                    //Use XR-interface method:
+                    //We take care of providing stereoized camera render texture to postprocessing framework and rendering out the final postprocessed results to the each of the eye textures
+                    // https://docs.google.com/document/d/1hANbhKCRIJs6ww7XoAIXbX3ArdAs7OBOTfZL1MqgtPI
+
+                    numberOfEyes = 2;
+                    xrDesc.width /= 2;
+                    xrDesc.vrUsage = VRTextureUsage.None;
+                    screenWidth /= 2;
+                }
+
+                width = xrDesc.width;
+                height = xrDesc.height;
+                m_sourceDescriptor = xrDesc;
+            }
+#endif
         }
     }
 }

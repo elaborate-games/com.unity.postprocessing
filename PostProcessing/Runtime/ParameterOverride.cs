@@ -6,6 +6,7 @@ namespace UnityEngine.Rendering.PostProcessing
     /// The base abstract class for all parameter override types.
     /// </summary>
     /// <seealso cref="ParameterOverride{T}"/>
+    [Serializable]
     public abstract class ParameterOverride
     {
         /// <summary>
@@ -42,7 +43,7 @@ namespace UnityEngine.Rendering.PostProcessing
         protected internal virtual void OnEnable()
         {
         }
-        
+
         /// <summary>
         /// This method is called right before the parent <see cref="PostProcessEffectSettings"/>
         /// gets de-initialized.
@@ -65,7 +66,7 @@ namespace UnityEngine.Rendering.PostProcessing
     /// own by extending this class.
     /// </remarks>
     /// <example>
-    /// This sample code shows how to make a custom parameter holding a <c>float</c>.
+    /// <para>This sample code shows how to make a custom parameter holding a <c>float</c>.</para>
     /// <code>
     /// [Serializable]
     /// public sealed class FloatParameter : ParameterOverride&lt;float&gt;
@@ -143,7 +144,7 @@ namespace UnityEngine.Rendering.PostProcessing
         /// Sets the value for this parameter to <paramref name="x"/> and mark the override state
         /// to <c>true</c>.
         /// </summary>
-        /// <param name="x"></param>
+        /// <param name="x">New value</param>
         public void Override(T x)
         {
             overrideState = true;
@@ -174,7 +175,7 @@ namespace UnityEngine.Rendering.PostProcessing
         /// Implicit conversion between <see cref="ParameterOverride{T}"/> and its value type.
         /// </summary>
         /// <param name="prop">The parameter to implicitly cast</param>
-        /// <returns>A value of type <typeparam name="T">.</typeparam></returns>
+        /// <returns>A value of given type.</returns>
         public static implicit operator T(ParameterOverride<T> prop)
         {
             return prop.value;
@@ -242,7 +243,7 @@ namespace UnityEngine.Rendering.PostProcessing
     /// A <see cref="ParameterOverride{T}"/> that holds a <c>bool</c> value.
     /// </summary>
     [Serializable]
-    public sealed class BoolParameter : ParameterOverride<bool> {}
+    public sealed class BoolParameter : ParameterOverride<bool> { }
 
     /// <summary>
     /// A <see cref="ParameterOverride{T}"/> that holds a <see cref="Color"/> value.
@@ -485,7 +486,7 @@ namespace UnityEngine.Rendering.PostProcessing
                 base.Interp(from, to, t);
                 return;
             }
-            
+
             int frameCount = Time.renderedFrameCount;
             from.Cache(frameCount);
             to.Cache(frameCount);
@@ -575,13 +576,13 @@ namespace UnityEngine.Rendering.PostProcessing
                 {
                     int size = from != null ? from.height : to.height;
                     Texture defaultTexture = RuntimeUtilities.GetLutStrip(size);
-                    
+
                     if (from == null) from = defaultTexture;
                     if (to == null) to = defaultTexture;
                 }
 
                 Color tgtColor;
-                                
+
                 switch (defaultState)
                 {
                     case TextureParameterDefault.Black:

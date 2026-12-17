@@ -61,6 +61,7 @@ namespace UnityEngine.Rendering.PostProcessing
         {
             instance.ReloadBaseTypes();
         }
+
 #endif
 
         void CleanBaseTypes()
@@ -81,10 +82,10 @@ namespace UnityEngine.Rendering.PostProcessing
 
             // Rebuild the base type map
             var types = RuntimeUtilities.GetAllTypesDerivedFrom<PostProcessEffectSettings>()
-                            .Where(
-                                t => t.IsDefined(typeof(PostProcessAttribute), false)
-                                  && !t.IsAbstract
-                            );
+                .Where(
+                    t => t.IsDefined(typeof(PostProcessAttribute), false)
+                    && !t.IsAbstract
+                );
 
             foreach (var type in types)
             {
@@ -211,7 +212,7 @@ namespace UnityEngine.Rendering.PostProcessing
         /// <param name="layer">The unity layer to put the volume in</param>
         /// <param name="priority">The priority to set this volume to</param>
         /// <param name="settings">A list of effects to put in this volume</param>
-        /// <returns></returns>
+        /// <returns>A newly created GameObject called "Quick Volume" that contains a global volume.</returns>
         public PostProcessVolume QuickVolume(int layer, float priority, params PostProcessEffectSettings[] settings)
         {
             var gameObject = new GameObject()
@@ -252,6 +253,7 @@ namespace UnityEngine.Rendering.PostProcessing
         {
             Assert.IsTrue(prevLayer >= 0 && prevLayer <= k_MaxLayerCount, "Invalid layer bit");
             Unregister(volume, prevLayer);
+            Unregister(volume, newLayer);
             Register(volume, newLayer);
         }
 
@@ -295,8 +297,8 @@ namespace UnityEngine.Rendering.PostProcessing
 
         internal void Unregister(PostProcessVolume volume)
         {
-            int layer = volume.gameObject.layer;
-            Unregister(volume, layer);
+            Unregister(volume, volume.previousLayer);
+            Unregister(volume, volume.gameObject.layer);
         }
 
         // Faster version of OverrideSettings to force replace values in the global state

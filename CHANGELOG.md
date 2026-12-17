@@ -4,6 +4,135 @@ All notable changes to this package will be documented in this file.
 The format is based on [Keep a Changelog](http://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.html).
 
+## [3.5.4] - 2026-03-13
+
+### Fixed
+- Fixed serialization hierarchy errors
+- Documentation updates
+
+## [3.5.3] - 2026-02-19
+
+### Fixed
+- Explicitly declare dependency on UI module that was implicit before. 
+
+## [3.5.2] - 2025-12-17
+
+### Fixed
+- Fixed obsolete ProjectWindow usage in Unity 6.4 or newer
+- Replaced deprecated Mono API with CoreCLR-compatible API
+- Documentation updates
+
+## [3.5.1] - 2025-09-19
+
+### Added
+- Package signed
+
+## [3.5.0] - 2025-06-18
+
+### Added
+- Added Switch2 platform support
+
+### Fixed
+- Remove support for PVRTC format in Unity 6.1 or newer
+- Fixed compute based effects not supported on OpenGLES
+- Fixed issue with FastSign on WebGL/Safari (IN-71005)
+- Documentation updates
+
+## [3.4.0] - 2023-12-11
+
+### Added
+- Added WebGPU support
+
+### Fixed
+- Fixed obsolete FormatUsage error
+- Fixed non-scalar logical operation error
+- Fixed MSVO to support platforms with limited storage texture support
+- Fixed compute based effects not supported on WebGL and Android OpenGL (IN-2999)
+- Fixed grid gizmo is visible through geometry when Post Process Layer is enabled (IN-10318)
+- Fixed transparent objects rendering incorrectly when TAA is disabled (IN-31494)
+
+## [3.3.0] - 2023-05-11
+
+### Fixed
+- Fixed some post effects not scaling correctly when dynamic resolution is enabled on a camera's target texture (case 1166603)
+- Fixed obsolete API call GetScriptingDefineSymbolsForGroup
+- Remove support for OpenGL ES 2.0 in Unity 2023.1 or newer
+
+## [3.2.2] - 2022-04-05
+
+### Fixed
+- Fixed FXAA artefact when trying to preserve alpha channel output.
+- Fixed MSVO aliasing artifact by using a z-Bias parameter. (case 1375337)
+
+## [3.2.1] - 2022-01-12
+
+### Fixed
+- Fixed missing XR warnings for XR non-friendly effects when using XR plugins (case 1328062)
+- Fixed rendering artifacts when depth buffer is used after screen space reflections pass on iOS and M1 (case 1341052)
+- Fixed compilation error when built-in VR module is disabled (case 1389160)
+- Fixed bug where alpha could not be used with HDR on mobile (case 1387848). HDR texture format is now set from Graphics Tier Settings when using Unity 2019.3 or newer.
+- Fixed incorrect Screen-space Reflections rendering on OpenGL platforms (case 1368370)
+
+## [3.2.0] - 2021-11-15
+
+### Fixed
+- Catch thrown errors in `PostProcessEffectRenderer`, preventing resources allocation leaks and crash (case 1221972)
+- Fixed error thrown when changing post process layer right after creation or before destruction.
+- Fix FXAA when render-target has no alpha channel (case 1344618) (case 1351502)
+
+## [3.1.1] - 2021-03-08
+
+### Fixed
+- Fix for broken MSVO on desktop platforms.
+- Fix for compilation issue with BuildTarget error on XboxOne platform.
+
+## [3.1.0] - 2021-03-02
+
+### Added
+- Support for the PlayStation 5 platform has been added.
+- Support for the XboxSeries platform has been added.
+
+### Fixed
+- Fix for issue thrown upon unloading a scene from an AssetBundle (case 1262826)
+- Fix for MSVO when used with dynamic resolution reallocating temporary render targets whenever the dynamic resolution scale was changed which could cause a higher peak VRAM usage and fragmentation (Case 1285605). Temporary targets will now use dynamic scaling as well to solve this. Please note there is a bug in Unity that breaks this fix (case 1285577) To make use of dynamic resolution and MSVO please use Unity 2019.4.19f1, 2020.2.2f1, 2021.1.0a9 or later.
+- Fix for compilation error in the FinalPass shader with GLES2/WebGL1 (case 1311160)
+- Fix for MSVO errors on unsupported Android platforms (case 1316915)
+
+## [3.0.3] - 2021-02-19
+
+- bump version to 3.0.3 to not conflict with unrelease 3.0.2
+
+## [3.0.2] - 2020-12-08
+
+### Fixed
+- Fix FXAA when running on render-targets without alpha channel: force using green channel as luminance
+
+### Changed
+- ResetProjection isn't being called anymore if Temporal Anti-aliasing isn't enabled, allowing the use of custom projection matrices.
+
+## [3.0.1] - 2020-10-15
+
+### Fixed
+- Fix for a compilation error in the Depth of Field shader on Linux.
+
+## [3.0.0] - 2020-10-13
+
+### Fixed
+- Fix for VR Single Pass Instancing (SPI) not working with the built-in renderers. Only effects that currently support SPI for use with SRP will work correctly (so AO for example will not work with SPI even with this fix) (case 1187257)
+- Fix for shader compilation errors when importing the 3D+Extras template (case 1234411)
+- Fix Duplicated RenderTextures when using MultiScaleVO on Xbox (case 1235888)
+- Fix for the rendering being broken when an SRP is in use and its asset comes from quality settings instead of graphics settings.
+- Fix for burger buttons on volume components being misaligned on 2019.3+ (case 1238461)
+- Fix for depth buffer being discarded when using deferred fog with Vulkan (case 1271512)
+- Fix for compilation errors when the built-in VR package is disabled (case 1266931)
+- Fix for Temporal Anti-Aliasing produces artifacts on the edges of objects when using VR (case 1167219)
+- Fix for blurry image when using the Post Process Layer in single-pass VR (case 1173697)
+- Fix for ambient occlusion is misaligned when using single pass rendering VR mode (case 1217583)
+
+### Changed
+- Motion Blur and Lens Distortion are disabled only when rendering with stereo cameras instead of having VR enabled in the project.
+- Minimum Unity version for this version has been bumped to 2018.4.
+
 ## [2.3.0] - 2020-01-10
 
 ### Fixed
@@ -70,7 +199,7 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
 ## [2.1.4] - 2019-02-27
 
 ### Fixed
-- Shader compilation errors with OpenGL ES2 and Switch.
+- Shader compilation errors with OpenGL ES2 and other platforms.
 - Proper viewport support on Builtin render pipelines.
 
 ## [2.1.3] - 2019-01-30
@@ -90,7 +219,7 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
 
 ### Fixed
 - Optimized volume texture blending.
-- Switch compilation issues with 2019.1+.
+- Compilation issues with 2019.1+ on some platforms.
 
 ### Changed
 - Chromatic aberration is now forced to "fast mode" when running on GLES2.0 platforms due to compatibility issues.
@@ -112,7 +241,7 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
 ### Changed
 - Scriptable Render Pipelines should now call `PostProcessLayer.UpdateVolumeSystem(Camera, CommandBuffer)` at the beginning of the frame.
 
-## [2.0.17-preview]
+## [2.0.17-preview] - 2018-11-06
 
 ### Fixed
 - First pass at improving VR support.
@@ -120,18 +249,18 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
 - Improved performance on Unity 2019.1+ by avoiding unnecessary blits if no other image effect is active.
 - Use new ASTC enums on unity 2019.1+.
 
-## [2.0.16-preview]
+## [2.0.16-preview] - 2018-10-23
 
 ### Fixed
 - Grain shader compilation errors on some mobile GPUs.
 - Compilation issue with Unity 2019.1+ due to an internal API change.
 
-## [2.0.15-preview]
+## [2.0.15-preview] - 2018-10-12
 
 ### Fixed
 - Warning on `[ShaderIncludePath]` in 2018.3+.
 
-## [2.0.14-preview]
+## [2.0.14-preview] - 2018-10-05
 
 ### Fixed
 - Bloom flicker in single-pass double-wide stereo rendering.
@@ -142,13 +271,13 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
 ### Changed
 - Use `ExecuteAlways` in 2018.3+ for better compatibility with "Prefab Mode".
 
-## [2.0.13-preview]
+## [2.0.13-preview] - 2018-09-14
 
 ### Fixed
 - Compilation issue with Unity 2019.1.
 - Screen-space reflection memory leak.
 
-## [2.0.12-preview]
+## [2.0.12-preview] - 2018-09-07
 
 ### Fixed
 - Ambient Occlusion could distort the screen on Android/Vulkan.
@@ -157,19 +286,19 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
 - Fixed thread group warning message on Metal and Intel Iris.
 - Fixed compatibility with versions pre-2018.2.
 
-## [2.0.10-preview]
+## [2.0.10-preview] - 2018-07-24
 
 ### Fixed
 - Better handling of volumes in nested-prefabs.
 - The Multi-scale volumetric obscurance effect wasn't properly releasing some of its temporary targets.
 - N3DS deprecation warnings in 2018.3.
 
-## [2.0.9-preview]
+## [2.0.9-preview] - 2018-07-16
 
 ### Changed
 - Update assembly definitions to output assemblies that match Unity naming convention (Unity.*).
 
-## [2.0.8-preview]
+## [2.0.8-preview] - 2018-07-06
 
 ### Fixed
 - Post-processing is now working with VR SRP in PC.
@@ -183,7 +312,7 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
 ### Added
 - `Depth` debug mode can now display linear depth instead of the raw platform depth.
 
-## [2.0.7-preview]
+## [2.0.7-preview] - 2018-05-31
 
 ### Fixed
 - Post-processing wasn't working on Unity 2018.3.
@@ -191,7 +320,7 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
 ### Added
 - Bloom now comes with a `Clamp` parameter to limit the amount of bloom that comes with ultra-bright pixels.
 
-## [2.0.6-preview]
+## [2.0.6-preview] - 2018-05-24
 
 ### Fixed
 - On large scenes, the first object you'd add to a profile could throw a `NullReferenceException`. ([#530](https://github.com/Unity-Technologies/PostProcessing/pull/530))
@@ -205,17 +334,17 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
 - Script-instantiated profiles in volumes are now properly supported in the inspector. ([#530](https://github.com/Unity-Technologies/PostProcessing/pull/530))
 - Improved volume UI & styling.
 
-## [2.0.5-preview]
+## [2.0.5-preview] - 2018-04-20
 
 ### Fixed
-- More XR/Switch related fixes.
+- More XR/platform-specific related fixes.
 
-## [2.0.4-preview]
+## [2.0.4-preview] - 2018-04-19
 
 ### Fixed
 - Temporal Anti-aliasing creating NaN values in some cases. ([#337](https://github.com/Unity-Technologies/PostProcessing/issues/337))
 - Auto-exposure has been fixed to work the same way it did before the full-compute port.
-- XR compilation errors on Xbox One & Switch (2018.2).
+- XR compilation errors specific-platforms (2018.2).
 - `ArgumentNullException` when attempting to get a property sheet for a null shader. ([#515](https://github.com/Unity-Technologies/PostProcessing/pull/515))
 - Stop NaN Propagation not working for opaque-only effects.
 - HDR color grading had a slight color temperature offset.

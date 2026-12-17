@@ -3,7 +3,12 @@ using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
 using UnityEngine.Assertions;
+using UnityEngine.Rendering;
 using UnityEngine.Rendering.PostProcessing;
+
+#if XR_MANAGEMENT_4_0_1_OR_NEWER
+using UnityEditor.XR.Management;
+#endif
 
 namespace UnityEditor.Rendering.PostProcessing
 {
@@ -26,7 +31,17 @@ namespace UnityEditor.Rendering.PostProcessing
             {
                 var t = EditorUserBuildSettings.activeBuildTarget;
                 return t == BuildTarget.PS4
+#if UNITY_PS5
+                    || t == BuildTarget.PS5
+#endif
                     || t == BuildTarget.XboxOne
+#if UNITY_GAMECORE
+                    || t == BuildTarget.GameCoreXboxSeries
+                    || t == BuildTarget.GameCoreXboxOne
+#endif
+#if UNITY_SWITCH2
+                    || t == BuildTarget.Switch2
+#endif
                     || t == BuildTarget.Switch;
             }
         }
@@ -47,9 +62,58 @@ namespace UnityEditor.Rendering.PostProcessing
 #endif
 #if !UNITY_2018_3_OR_NEWER
                     || t == BuildTarget.N3DS
-                    || t == BuildTarget.PSP2          
+                    || t == BuildTarget.PSP2
 #endif
-                    ;
+                ;
+            }
+        }
+
+        /// <summary>
+        /// Returns <c>true</c> if the current target is Android, <c>false</c> otherwise.
+        /// </summary>
+        public static bool isTargetingAndroid
+        {
+            get
+            {
+                var t = EditorUserBuildSettings.activeBuildTarget;
+                return t == BuildTarget.Android;
+            }
+        }
+
+        /// <summary>
+        /// Returns <c>true</c> if the current build targets OpenGLES, <c>false</c> otherwise.
+        /// </summary>
+        public static bool isTargetingOpenGLES
+        {
+            get
+            {
+                var buildTargetAPIs = PlayerSettings.GetGraphicsAPIs(EditorUserBuildSettings.activeBuildTarget);
+
+                foreach (var api in buildTargetAPIs)
+                {
+                    if (api == GraphicsDeviceType.OpenGLES3
+#if !UNITY_2023_1_OR_NEWER
+                        || api == GraphicsDeviceType.OpenGLES2
+#endif
+                        )
+                    {
+                        return true;
+                    }
+                }
+
+                return false;
+            }
+        }
+
+        /// <summary>
+        /// Returns <c>true</c> if the current target is WebGL, <c>false</c> otherwise.
+        /// </summary>
+        public static bool isTargetingWebGL
+        {
+            get
+            {
+                var t = EditorUserBuildSettings.activeBuildTarget;
+                return t == BuildTarget.WebGL;
             }
         }
 
@@ -81,10 +145,10 @@ namespace UnityEditor.Rendering.PostProcessing
 
             // Look for all the valid attribute decorators
             var types = RuntimeUtilities.GetAllTypesDerivedFrom<AttributeDecorator>()
-                            .Where(
-                                t => t.IsDefined(typeof(DecoratorAttribute), false)
-                                  && !t.IsAbstract
-                            );
+                .Where(
+                    t => t.IsDefined(typeof(DecoratorAttribute), false)
+                    && !t.IsAbstract
+                );
 
             // Store them
             foreach (var type in types)
@@ -251,7 +315,11 @@ namespace UnityEditor.Rendering.PostProcessing
             toggleRect.height = 13f;
 
             var menuIcon = Styling.paneOptionsIcon;
+#if UNITY_2019_3_OR_NEWER
+            var menuRect = new Rect(labelRect.xMax + 4f, labelRect.y, menuIcon.width, menuIcon.height);
+#else
             var menuRect = new Rect(labelRect.xMax + 4f, labelRect.y + 4f, menuIcon.width, menuIcon.height);
+#endif
 
             // Background rect should be full-width
             backgroundRect.xMin = 0f;
@@ -348,6 +416,29 @@ namespace UnityEditor.Rendering.PostProcessing
         {
             return s_ClipboardContent != null
                 && s_ClipboardContent.GetType() == target.GetType();
+        }
+
+        internal static bool isVREnabled
+        {
+            get
+            {
+#if ENABLE_VR_MODULE && ENABLE_VR
+#if ENABLE_XR_MODULE && XR_MANAGEMENT_4_0_1_OR_NEWER
+                // If XR manager extension is available, we can query it to know if any XR extension is currently active
+                var buildTargetSettings = XRGeneralSettingsPerBuildTarget.XRGeneralSettingsForBuildTarget(BuildTargetGroup.Standalone);
+                return (buildTargetSettings != null && buildTargetSettings.AssignedSettings != null &&
+                        buildTargetSettings.AssignedSettings.activeLoaders.Count > 0);
+#elif !UNITY_2020_1_OR_NEWER
+                // This will only work with 2019.3 and older since it rely on the old VR module
+                return UnityEditorInternal.VR.VREditor.GetVREnabledOnTargetGroup(BuildPipeline.GetBuildTargetGroup(EditorUserBuildSettings.activeBuildTarget));
+#else
+                // If we reach this code-path, it means we can't really detect if VR/XR is active in the Editor, so return false
+                return false;
+#endif
+#else
+                return false;
+#endif
+            }
         }
     }
 }

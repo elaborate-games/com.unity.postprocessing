@@ -11,7 +11,7 @@
 
 #if defined(SHADER_API_PSSL)
     #include "API/PSSL.hlsl"
-#elif defined(SHADER_API_XBOXONE)
+#elif defined(SHADER_API_XBOXONE) || defined (SHADER_API_GAMECORE)
     #include "API/XboxOne.hlsl"
 #elif defined(SHADER_API_D3D11)
     #include "API/D3D11.hlsl"
@@ -23,15 +23,19 @@
     #include "API/Vulkan.hlsl"
 #elif defined(SHADER_API_SWITCH)
     #include "API/Switch.hlsl"
+#elif defined(SHADER_API_SWITCH2)
+    #include "API/Switch2.hlsl"
 #elif defined(SHADER_API_METAL)
     #include "API/Metal.hlsl"
 #elif defined(SHADER_API_PSP2)
     #include "API/PSP2.hlsl"
+#elif defined(SHADER_API_WEBGPU)
+    #include "API/WebGPU.hlsl"
 #else
     #include "API/OpenGL.hlsl"
 #endif
 
-#if defined(SHADER_API_PSSL) || defined(SHADER_API_XBOXONE) || defined(SHADER_API_SWITCH) || defined(SHADER_API_PSP2)
+#if defined(SHADER_API_PSSL) || defined(SHADER_API_XBOXONE) || defined(SHADER_API_SWITCH) || defined(SHADER_API_SWITCH2) || defined(SHADER_API_PSP2)
     #define SHADER_API_CONSOLE
 #endif
 
@@ -112,6 +116,7 @@ float4 Max3(float4 a, float4 b, float4 c)
 
 // https://twitter.com/SebAaltonen/status/878250919879639040
 // madd_sat + madd
+// Incorrect result on WebGL/Safari with A17 or M3 processors.
 float FastSign(float x)
 {
     return saturate(x * FLT_MAX + 0.5) * 2.0 - 1.0;

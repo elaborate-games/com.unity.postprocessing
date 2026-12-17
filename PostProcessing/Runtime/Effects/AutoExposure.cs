@@ -22,7 +22,7 @@ namespace UnityEngine.Rendering.PostProcessing
     /// A volume parameter holding a <see cref="EyeAdaptation"/> value.
     /// </summary>
     [Serializable]
-    public sealed class EyeAdaptationParameter : ParameterOverride<EyeAdaptation> {}
+    public sealed class EyeAdaptationParameter : ParameterOverride<EyeAdaptation> { }
 
     /// <summary>
     /// This class holds settings for the Auto Exposure effect.
@@ -84,13 +84,14 @@ namespace UnityEngine.Rendering.PostProcessing
         {
             return enabled.value
                 && SystemInfo.supportsComputeShaders
-                && !RuntimeUtilities.isAndroidOpenGL
+                && !RuntimeUtilities.isOpenGLES
+                && !RuntimeUtilities.isWebNonWebGPU
                 && RenderTextureFormat.RFloat.IsSupported()
                 && context.resources.computeShaders.autoExposure
                 && context.resources.computeShaders.exposureHistogram;
         }
     }
-    
+
     [UnityEngine.Scripting.Preserve]
     internal sealed class AutoExposureRenderer : PostProcessEffectRenderer<AutoExposure>
     {
@@ -174,7 +175,7 @@ namespace UnityEngine.Rendering.PostProcessing
                 int pp = m_AutoExposurePingPong[context.xrActiveEye];
                 var src = m_AutoExposurePool[context.xrActiveEye][++pp % 2];
                 var dst = m_AutoExposurePool[context.xrActiveEye][++pp % 2];
-                
+
                 cmd.SetComputeTextureParam(compute, kernel, "_Source", src);
                 cmd.SetComputeTextureParam(compute, kernel, "_Destination", dst);
                 cmd.DispatchCompute(compute, kernel, 1, 1, 1);

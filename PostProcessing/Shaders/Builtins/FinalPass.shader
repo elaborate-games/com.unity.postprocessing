@@ -3,19 +3,19 @@ Shader "Hidden/PostProcessing/FinalPass"
     HLSLINCLUDE
 
         #pragma multi_compile __ FXAA FXAA_LOW
-        #pragma multi_compile __ FXAA_KEEP_ALPHA
+        #pragma multi_compile __ FXAA_KEEP_ALPHA FXAA_NO_ALPHA
 
         #pragma vertex VertUVTransform
         #pragma fragment Frag
 
-        #include "../StdLib.hlsl"
-        #include "../Colors.hlsl"
-        #include "Dithering.hlsl"
+        #include "Packages/com.unity.postprocessing/PostProcessing/Shaders/StdLib.hlsl"
+        #include "Packages/com.unity.postprocessing/PostProcessing/Shaders/Colors.hlsl"
+        #include "Packages/com.unity.postprocessing/PostProcessing/Shaders/Builtins/Dithering.hlsl"
 
         // PS3 and XBOX360 aren't supported in Unity anymore, only use the PC variant
         #define FXAA_PC 1
 
-        #if FXAA_KEEP_ALPHA
+        #if FXAA_KEEP_ALPHA || FXAA_NO_ALPHA
             // Luma hasn't been encoded in alpha
             #define FXAA_GREEN_AS_LUMA 1
         #else
@@ -155,7 +155,7 @@ Shader "Hidden/PostProcessing/FinalPass"
         Pass
         {
             HLSLPROGRAM
-                #pragma exclude_renderers gles vulkan switch
+                #pragma exclude_renderers gles vulkan webgpu switch
 
                 #pragma multi_compile __ STEREO_INSTANCING_ENABLED STEREO_DOUBLEWIDE_TARGET
                 #pragma target 5.0
@@ -171,7 +171,7 @@ Shader "Hidden/PostProcessing/FinalPass"
         Pass
         {
             HLSLPROGRAM
-                #pragma exclude_renderers gles vulkan switch
+                #pragma exclude_renderers gles vulkan webgpu switch
 
                 #pragma multi_compile __ STEREO_INSTANCING_ENABLED STEREO_DOUBLEWIDE_TARGET
                 #pragma target 3.0
@@ -187,10 +187,10 @@ Shader "Hidden/PostProcessing/FinalPass"
         Pass
         {
             HLSLPROGRAM
-                #pragma only_renderers gles
+                #pragma only_renderers gles3
 
                 #pragma multi_compile __ STEREO_INSTANCING_ENABLED STEREO_DOUBLEWIDE_TARGET
-                #pragma target es3.0
+                #pragma target 3.0
 
             ENDHLSL
         }
@@ -203,7 +203,7 @@ Shader "Hidden/PostProcessing/FinalPass"
         Pass
         {
             HLSLPROGRAM
-                #pragma only_renderers gles vulkan switch
+                #pragma only_renderers gles vulkan webgpu switch
 
                 #pragma multi_compile __ STEREO_DOUBLEWIDE_TARGET //not supporting STEREO_INSTANCING_ENABLED
             ENDHLSL

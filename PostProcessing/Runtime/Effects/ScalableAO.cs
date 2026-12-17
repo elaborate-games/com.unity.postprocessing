@@ -194,4 +194,3 @@ namespace UnityEngine.Rendering.PostProcessing
         }
     }
 }
-

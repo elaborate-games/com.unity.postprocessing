@@ -515,6 +515,67 @@ namespace UnityEngine.Rendering.PostProcessing
             BuildCommandBuffers();
         }
 
+        /// <summary>
+        /// Civitates, with a render pipeline: the ambient occlusion and the effects before the transparent objects, into
+        /// the pipeline's command buffer. A render feature calls this and RenderFinalStage where the Built-in pipeline ran
+        /// the camera's command buffers, with the depth, the g-buffer normals and the sun's shadow under their Built-in names.
+        /// </summary>
+        public void RenderOpaqueStage(Camera camera, CommandBuffer cmd, RenderTargetIdentifier cameraTarget, RenderTextureFormat format)
+        {
+            if (!BeginStage(camera, cmd, cameraTarget, format, out var context)) return;
+            SetupContext(context);
+            TextureLerper.instance.BeginFrame(context);
+            UpdateVolumeSystem(camera, cmd);
+
+            var aoBundle = GetBundle<AmbientOcclusion>();
+            if (aoBundle.settings.IsEnabledAndSupported(context))
+                aoBundle.CastRenderer<AmbientOcclusionRenderer>().Get().RenderAfterOpaque(context);
+
+            if (!HasOpaqueOnlyEffects(context)) return;
+            int copy = CopyTarget(context, cameraTarget, format);
+            RenderList(sortedBundles[PostProcessEvent.BeforeTransparent], context, "OpaqueOnly");
+            cmd.ReleaseTemporaryRT(copy);
+        }
+
+        /// <summary>
+        /// Civitates, with a render pipeline: the rest of the stack, after the transparent objects (see RenderOpaqueStage).
+        /// </summary>
+        public void RenderFinalStage(Camera camera, CommandBuffer cmd, RenderTargetIdentifier cameraTarget, RenderTextureFormat format)
+        {
+            if (!BeginStage(camera, cmd, cameraTarget, format, out var context)) return;
+            int copy = CopyTarget(context, cameraTarget, format);
+            Render(context);
+            cmd.ReleaseTemporaryRT(copy);
+        }
+
+        bool BeginStage(Camera camera, CommandBuffer cmd, RenderTargetIdentifier cameraTarget, RenderTextureFormat format, out PostProcessRenderContext context)
+        {
+            context = null;
+            if (!haveBundlesBeenInited || m_Resources == null) return false;
+            if (m_CurrentContext == null) m_CurrentContext = new PostProcessRenderContext();
+            context = m_CurrentContext;
+            m_Camera = camera;
+            RuntimeUtilities.cameraTarget = cameraTarget;
+            m_NaNKilled = !RuntimeUtilities.isFloatingPointFormat(format);
+            context.Reset();
+            context.camera = camera;
+            context.sourceFormat = format;
+            context.command = cmd;
+            return true;
+        }
+
+        // the effects read the picture and write it: they get a copy to read
+        int CopyTarget(PostProcessRenderContext context, RenderTargetIdentifier cameraTarget, RenderTextureFormat format)
+        {
+            int copy = m_TargetPool.Get();
+            context.GetScreenSpaceTemporaryRT(context.command, copy, 0, format);
+            context.command.BlitFullscreenTriangle(cameraTarget, copy, RuntimeUtilities.copySheet, stopNaNPropagation ? 1 : 0);
+            m_NaNKilled |= stopNaNPropagation;
+            context.source = copy;
+            context.destination = cameraTarget;
+            return copy;
+        }
+
         static bool RequiresInitialBlit(Camera camera, PostProcessRenderContext context)
         {
             // [ImageEffectUsesCommandBuffer] is currently broken, FIXME

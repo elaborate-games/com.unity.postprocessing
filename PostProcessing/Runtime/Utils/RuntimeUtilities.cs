@@ -777,6 +777,21 @@ namespace UnityEngine.Rendering.PostProcessing
         }
 
         /// <summary>
+        /// Civitates: where the camera's picture is. The camera target of the Built-in pipeline; a render pipeline has a
+        /// texture of its own and names it here (PostProcessLayer.RenderOpaqueStage).
+        /// </summary>
+        public static RenderTargetIdentifier cameraTarget = BuiltinRenderTextureType.CameraTarget;
+
+        /// <summary>
+        /// Civitates: whether the camera has a g-buffer. With a render pipeline it does: the render feature that runs
+        /// this stack hands the g-buffer textures over under their Built-in names.
+        /// </summary>
+        public static bool IsDeferred(Camera camera)
+        {
+            return scriptableRenderPipelineActive || camera.actualRenderingPath == RenderingPath.DeferredShading;
+        }
+
+        /// <summary>
         /// Returns <c>true</c> if deferred shading is supported on the target platform,
         /// <c>false</c> otherwise.
         /// </summary>
@@ -984,7 +999,7 @@ namespace UnityEngine.Rendering.PostProcessing
             // AFAIK resolved depth is only available on D3D11/12 via BuiltinRenderTextureType.ResolvedDepth
             // TODO: Is there more proper way to determine this? What about SRPs?
             var gtype = SystemInfo.graphicsDeviceType;
-            return camera.actualRenderingPath == RenderingPath.DeferredShading &&
+            return !scriptableRenderPipelineActive && camera.actualRenderingPath == RenderingPath.DeferredShading &&
                 (gtype == GraphicsDeviceType.Direct3D11
                     || gtype == GraphicsDeviceType.Direct3D12
 #if UNITY_GAMECORE

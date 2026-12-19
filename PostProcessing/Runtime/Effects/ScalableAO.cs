@@ -103,7 +103,7 @@ namespace UnityEngine.Rendering.PostProcessing
 
             // Civitates: foliage pixels take the card's vertex normal from the G-buffer
             // (ScalableAO.hlsl, SampleAONormal). Only a deferred camera has its own G-buffer.
-            sheet.properties.SetFloat(k_FoliageNormals, context.camera.actualRenderingPath == RenderingPath.DeferredShading ? 1f : 0f);
+            sheet.properties.SetFloat(k_FoliageNormals, RuntimeUtilities.IsDeferred(context.camera) ? 1f : 0f);
             // ... fading to the depth normal between these camera distances
             float fadeStart = m_Settings.softFoliageStart.value;
             float fadeLength = Mathf.Max(m_Settings.softFoliageEnd.value - fadeStart, 1e-4f);
@@ -112,7 +112,7 @@ namespace UnityEngine.Rendering.PostProcessing
             // In forward fog is applied at the object level in the grometry pass so we need to
             // apply it to AO as well or it'll drawn on top of the fog effect.
             // Not needed in Deferred.
-            if (context.camera.actualRenderingPath == RenderingPath.Forward && RenderSettings.fog)
+            if (!RuntimeUtilities.IsDeferred(context.camera) && context.camera.actualRenderingPath == RenderingPath.Forward && RenderSettings.fog)
             {
                 sheet.EnableKeyword("APPLY_FORWARD_FOG");
                 sheet.properties.SetVector(
@@ -166,7 +166,7 @@ namespace UnityEngine.Rendering.PostProcessing
             cmd.BeginSample("Ambient Occlusion");
             Render(context, cmd, 0);
             cmd.SetGlobalTexture(ShaderIDs.SAOcclusionTexture, m_Result);
-            cmd.BlitFullscreenTriangle(BuiltinRenderTextureType.None, BuiltinRenderTextureType.CameraTarget, m_PropertySheet, (int)Pass.CompositionForward, RenderBufferLoadAction.Load);
+            cmd.BlitFullscreenTriangle(BuiltinRenderTextureType.None, RuntimeUtilities.cameraTarget, m_PropertySheet, (int)Pass.CompositionForward, RenderBufferLoadAction.Load);
             cmd.EndSample("Ambient Occlusion");
         }
 

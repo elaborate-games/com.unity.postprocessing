@@ -576,7 +576,7 @@ namespace UnityEngine.Rendering.PostProcessing
 
             // In Forward mode, fog is applied at the object level in the grometry pass so we need
             // to apply it to AO as well or it'll drawn on top of the fog effect.
-            if (context.camera.actualRenderingPath == RenderingPath.Forward && RenderSettings.fog)
+            if (!RuntimeUtilities.IsDeferred(context.camera) && context.camera.actualRenderingPath == RenderingPath.Forward && RenderSettings.fog)
             {
                 m_PropertySheet.EnableKeyword("APPLY_FORWARD_FOG");
                 m_PropertySheet.properties.SetVector(
@@ -588,7 +588,7 @@ namespace UnityEngine.Rendering.PostProcessing
             GenerateAOMap(cmd, context.camera, m_AmbientOnlyAO, null, false, false);
             PushDebug(context);
             cmd.SetGlobalTexture(ShaderIDs.MSVOcclusionTexture, m_AmbientOnlyAO);
-            cmd.BlitFullscreenTriangle(BuiltinRenderTextureType.None, BuiltinRenderTextureType.CameraTarget, m_PropertySheet, (int)Pass.CompositionForward, RenderBufferLoadAction.Load);
+            cmd.BlitFullscreenTriangle(BuiltinRenderTextureType.None, RuntimeUtilities.cameraTarget, m_PropertySheet, (int)Pass.CompositionForward, RenderBufferLoadAction.Load);
             cmd.EndSample("Ambient Occlusion");
         }
 

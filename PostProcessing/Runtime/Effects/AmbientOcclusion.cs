@@ -236,8 +236,6 @@ namespace UnityEngine.Rendering.PostProcessing
 
             if (mode.value == AmbientOcclusionMode.ScalableAmbientObscurance)
             {
-                state &= !RuntimeUtilities.scriptableRenderPipelineActive;
-
                 if (context != null)
                 {
                     state &= context.resources.shaders.scalableAO

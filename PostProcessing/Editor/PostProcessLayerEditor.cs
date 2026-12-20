@@ -165,6 +165,9 @@ namespace UnityEditor.Rendering.PostProcessing
             EditorGUILayout.LabelField(EditorUtilities.GetContent("Anti-aliasing"), EditorStyles.boldLabel);
             EditorGUI.indentLevel++;
             {
+                // Civitates: the mode and the sharpening are set from outside (CameraController): read-only here
+                EditorGUILayout.HelpBox("Civitates: the mode comes from Options ▸ Graphics in the game and from CameraPostSettings ▸ Editor Antialiasing in the editor; the sharpening of every mode from CameraPostSettings ▸ Sharpening. The quality settings below still count.", MessageType.Info);
+                using (new EditorGUI.DisabledScope(true))
                 m_AntialiasingMode.intValue = EditorGUILayout.Popup(EditorUtilities.GetContent("Mode|The anti-aliasing method to use. FXAA is fast but low quality. SMAA works well for non-HDR scenes. TAA is a bit slower but higher quality and works well with HDR."), m_AntialiasingMode.intValue, s_AntialiasingMethodNames);
 
                 if (m_AntialiasingMode.intValue == (int)PostProcessLayer.Antialiasing.TemporalAntialiasing)
@@ -189,7 +192,8 @@ namespace UnityEditor.Rendering.PostProcessing
                         EditorGUILayout.HelpBox("SMAA doesn't work with Single-pass stereo rendering.", MessageType.Warning);
 
                     EditorGUILayout.PropertyField(m_SmaaQuality);
-                    EditorGUILayout.PropertyField(m_SmaaSharpening);
+                    using (new EditorGUI.DisabledScope(true))
+                        EditorGUILayout.PropertyField(m_SmaaSharpening);
 
                     if (m_SmaaQuality.intValue != (int)SubpixelMorphologicalAntialiasing.Quality.Low && EditorUtilities.isTargetingConsolesOrMobiles)
                         EditorGUILayout.HelpBox("For performance reasons it is recommended to use Low Quality on mobile and console platforms.", MessageType.Warning);
@@ -199,7 +203,8 @@ namespace UnityEditor.Rendering.PostProcessing
                     EditorGUILayout.PropertyField(m_FxaaFastMode);
                     EditorGUILayout.PropertyField(m_FxaaKeepAlpha);
                     EditorGUILayout.PropertyField(m_FxaaSubpixelBlending);
-                    EditorGUILayout.PropertyField(m_FxaaSharpening);
+                    using (new EditorGUI.DisabledScope(true))
+                        EditorGUILayout.PropertyField(m_FxaaSharpening);
 
                     if (!m_FxaaFastMode.boolValue && EditorUtilities.isTargetingConsolesOrMobiles)
                         EditorGUILayout.HelpBox("For performance reasons it is recommended to use Fast Mode on mobile and console platforms.", MessageType.Warning);
@@ -207,6 +212,7 @@ namespace UnityEditor.Rendering.PostProcessing
 
                 // Civitates: final-pass sharpening without anti-aliasing (SMAA has its own value above)
                 if (m_AntialiasingMode.intValue == (int)PostProcessLayer.Antialiasing.None)
+                    using (new EditorGUI.DisabledScope(true))
                     EditorGUILayout.PropertyField(m_SharpeningWithoutAntialiasing, EditorUtilities.GetContent("Sharpening|Contrast-adaptive sharpening of the finished picture (0 = off). It backs off on edges that already span most of the range between black and white."));
             }
             EditorGUI.indentLevel--;

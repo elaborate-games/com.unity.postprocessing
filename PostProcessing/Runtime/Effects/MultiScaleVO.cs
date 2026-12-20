@@ -212,15 +212,20 @@ namespace UnityEngine.Rendering.PostProcessing
             return new Vector3(m_ScaledWidths[(int)mip], m_ScaledHeights[(int)mip], 16);
         }
 
-        public void GenerateAOMap(CommandBuffer cmd, Camera camera, RenderTargetIdentifier destination, RenderTargetIdentifier? depthMap, bool invert, bool isMSAA)
+        public void GenerateAOMap(CommandBuffer cmd, Camera camera, RenderTargetIdentifier destination, RenderTargetIdentifier? depthMap, bool invert, bool isMSAA, Vector2Int? size = null)
         {
-            // Base size
+            // Base size (Civitates: that of the picture, which a render pipeline may draw larger or smaller than the screen)
             m_Widths[0] = m_ScaledWidths[0] = camera.pixelWidth * (RuntimeUtilities.isSinglePassStereoEnabled ? 2 : 1);
             m_Heights[0] = m_ScaledHeights[0] = camera.pixelHeight;
 #if UNITY_2017_3_OR_NEWER
             m_ScaledWidths[0] = camera.scaledPixelWidth * (RuntimeUtilities.isSinglePassStereoEnabled ? 2 : 1);
             m_ScaledHeights[0] = camera.scaledPixelHeight;
 #endif
+            if (size.HasValue)
+            {
+                m_Widths[0] = m_ScaledWidths[0] = size.Value.x;
+                m_Heights[0] = m_ScaledHeights[0] = size.Value.y;
+            }
             float widthScalingFactor = ScalableBufferManager.widthScaleFactor;
             float heightScalingFactor = ScalableBufferManager.heightScaleFactor;
             // L1 -> L6 sizes
@@ -585,7 +590,7 @@ namespace UnityEngine.Rendering.PostProcessing
                 );
             }
 
-            GenerateAOMap(cmd, context.camera, m_AmbientOnlyAO, null, false, false);
+            GenerateAOMap(cmd, context.camera, m_AmbientOnlyAO, null, false, false, new Vector2Int(context.width, context.height));
             PushDebug(context);
             cmd.SetGlobalTexture(ShaderIDs.MSVOcclusionTexture, m_AmbientOnlyAO);
             cmd.BlitFullscreenTriangle(BuiltinRenderTextureType.None, RuntimeUtilities.cameraTarget, m_PropertySheet, (int)Pass.CompositionForward, RenderBufferLoadAction.Load);
@@ -599,7 +604,7 @@ namespace UnityEngine.Rendering.PostProcessing
             SetResources(context.resources);
             PreparePropertySheet(context);
             CheckAOTexture(context);
-            GenerateAOMap(cmd, context.camera, m_AmbientOnlyAO, null, false, false);
+            GenerateAOMap(cmd, context.camera, m_AmbientOnlyAO, null, false, false, new Vector2Int(context.width, context.height));
             PushDebug(context);
             cmd.EndSample("Ambient Occlusion Render");
         }

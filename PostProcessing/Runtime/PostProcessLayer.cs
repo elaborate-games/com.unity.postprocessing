@@ -519,10 +519,11 @@ namespace UnityEngine.Rendering.PostProcessing
         /// Civitates, with a render pipeline: the ambient occlusion and the effects before the transparent objects, into
         /// the pipeline's command buffer. A render feature calls this and RenderFinalStage where the Built-in pipeline ran
         /// the camera's command buffers, with the depth, the g-buffer normals and the sun's shadow under their Built-in names.
+        /// The size is that of the picture, which the pipeline may draw larger or smaller than the screen.
         /// </summary>
-        public void RenderOpaqueStage(Camera camera, CommandBuffer cmd, RenderTargetIdentifier cameraTarget, RenderTextureFormat format)
+        public void RenderOpaqueStage(Camera camera, CommandBuffer cmd, RenderTargetIdentifier cameraTarget, RenderTextureFormat format, Vector2Int size)
         {
-            if (!BeginStage(camera, cmd, cameraTarget, format, out var context)) return;
+            if (!BeginStage(camera, cmd, cameraTarget, format, size, out var context)) return;
             SetupContext(context);
             TextureLerper.instance.BeginFrame(context);
             UpdateVolumeSystem(camera, cmd);
@@ -540,15 +541,15 @@ namespace UnityEngine.Rendering.PostProcessing
         /// <summary>
         /// Civitates, with a render pipeline: the rest of the stack, after the transparent objects (see RenderOpaqueStage).
         /// </summary>
-        public void RenderFinalStage(Camera camera, CommandBuffer cmd, RenderTargetIdentifier cameraTarget, RenderTextureFormat format)
+        public void RenderFinalStage(Camera camera, CommandBuffer cmd, RenderTargetIdentifier cameraTarget, RenderTextureFormat format, Vector2Int size)
         {
-            if (!BeginStage(camera, cmd, cameraTarget, format, out var context)) return;
+            if (!BeginStage(camera, cmd, cameraTarget, format, size, out var context)) return;
             int copy = CopyTarget(context, cameraTarget, format);
             Render(context);
             cmd.ReleaseTemporaryRT(copy);
         }
 
-        bool BeginStage(Camera camera, CommandBuffer cmd, RenderTargetIdentifier cameraTarget, RenderTextureFormat format, out PostProcessRenderContext context)
+        bool BeginStage(Camera camera, CommandBuffer cmd, RenderTargetIdentifier cameraTarget, RenderTextureFormat format, Vector2Int size, out PostProcessRenderContext context)
         {
             context = null;
             if (!haveBundlesBeenInited || m_Resources == null) return false;
@@ -559,6 +560,7 @@ namespace UnityEngine.Rendering.PostProcessing
             m_NaNKilled = !RuntimeUtilities.isFloatingPointFormat(format);
             context.Reset();
             context.camera = camera;
+            context.SetSize(size.x, size.y);
             context.sourceFormat = format;
             context.command = cmd;
             return true;
@@ -909,8 +911,8 @@ namespace UnityEngine.Rendering.PostProcessing
             cameraDepthFlags = flags;
         }
 
-        // Civitates: the final pass sharpens what it reads, which is the finished picture only when
-        // the mode is None or SMAA. Each of the two has its own amount.
+        // Civitates: the final pass sharpens what it reads, so the anti-aliasing has to be in it: SMAA
+        // is, and FXAA gets a pass of its own before (RenderFinalPass). Each mode has its own amount.
         float ActiveSharpening()
         {
             if (antialiasingMode == Antialiasing.None)
@@ -918,6 +920,9 @@ namespace UnityEngine.Rendering.PostProcessing
 
             if (antialiasingMode == Antialiasing.SubpixelMorphologicalAntialiasing && subpixelMorphologicalAntialiasing.IsSupported())
                 return subpixelMorphologicalAntialiasing.sharpening;
+
+            if (antialiasingMode == Antialiasing.FastApproximateAntialiasing)
+                return fastApproximateAntialiasing.sharpening;
 
             return 0f;
         }
@@ -1380,7 +1385,7 @@ namespace UnityEngine.Rendering.PostProcessing
             }
 #if LWRP_1_0_0_OR_NEWER || UNIVERSAL_1_0_0_OR_NEWER
             else if (isFinalPass)
-                cmd.BlitFullscreenTriangle(context.source, context.destination, uberSheet, 0, false, context.camera.pixelRect);
+                cmd.BlitFullscreenTriangle(context.source, context.destination, uberSheet, 0, false, new Rect(0, 0, context.width, context.height)); // Civitates: the size of the picture, not of the screen
 #endif
             else
                 cmd.BlitFullscreenTriangle(context.source, context.destination, uberSheet, 0);
@@ -1433,7 +1438,28 @@ namespace UnityEngine.Rendering.PostProcessing
                 if (context.stereoActive && context.stereoRenderingMode == PostProcessRenderContext.StereoRenderingMode.SinglePassInstanced)
                     uberSheet.EnableKeyword("STEREO_INSTANCING_ENABLED");
 
-                if (antialiasingMode == Antialiasing.FastApproximateAntialiasing)
+                if (antialiasingMode == Antialiasing.FastApproximateAntialiasing && ActiveSharpening() > 0f && !context.stereoActive)
+                {
+                    // Civitates: FXAA first, into a picture of its own, then the sharpening reads that. The keywords go
+                    // through the command buffer: those of the material would count for both passes
+                    tempTarget = m_TargetPool.Get();
+                    context.GetScreenSpaceTemporaryRT(cmd, tempTarget, 0, context.sourceFormat);
+                    string fxaa = fastApproximateAntialiasing.fastMode ? "FXAA_LOW" : "FXAA";
+                    string alpha = !RuntimeUtilities.hasAlpha(context.sourceFormat) ? "FXAA_NO_ALPHA"
+                        : fastApproximateAntialiasing.keepAlpha ? "FXAA_KEEP_ALPHA" : null;
+                    cmd.EnableShaderKeyword(fxaa);
+                    if (alpha != null) cmd.EnableShaderKeyword(alpha);
+                    uberSheet.properties.SetFloat(ShaderIDs.FxaaSubpixelBlending, fastApproximateAntialiasing.subpixelBlending);
+                    uberSheet.properties.SetFloat(ShaderIDs.Sharpening, 0f);
+                    uberSheet.properties.SetTexture(ShaderIDs.DitheringTex, Texture2D.linearGrayTexture); // no noise yet
+                    ApplyDefaultFlip(uberSheet.properties);
+                    cmd.BlitFullscreenTriangle(context.source, tempTarget, uberSheet, 0);
+                    cmd.DisableShaderKeyword(fxaa);
+                    if (alpha != null) cmd.DisableShaderKeyword(alpha);
+                    uberSheet.properties.Clear();
+                    context.source = tempTarget;
+                }
+                else if (antialiasingMode == Antialiasing.FastApproximateAntialiasing)
                 {
                     uberSheet.EnableKeyword(fastApproximateAntialiasing.fastMode
                         ? "FXAA_LOW"
@@ -1478,7 +1504,7 @@ namespace UnityEngine.Rendering.PostProcessing
                 }
                 else
 #if LWRP_1_0_0_OR_NEWER || UNIVERSAL_1_0_0_OR_NEWER
-                    cmd.BlitFullscreenTriangle(context.source, context.destination, uberSheet, 0, false, context.camera.pixelRect);
+                    cmd.BlitFullscreenTriangle(context.source, context.destination, uberSheet, 0, false, new Rect(0, 0, context.width, context.height)); // Civitates: the size of the picture, not of the screen
 #else
                     cmd.BlitFullscreenTriangle(context.source, context.destination, uberSheet, 0);
 #endif

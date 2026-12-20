@@ -73,6 +73,16 @@ namespace UnityEngine.Rendering.PostProcessing
 
 
         /// <summary>
+        /// Civitates: the real size of the picture. A render pipeline may draw it larger or smaller than the camera's
+        /// pixels on the screen (render scale, upscaling). Call it after setting the camera.
+        /// </summary>
+        internal void SetSize(int pictureWidth, int pictureHeight)
+        {
+            width = screenWidth = m_sourceDescriptor.width = pictureWidth;
+            height = screenHeight = m_sourceDescriptor.height = pictureHeight;
+        }
+
+        /// <summary>
         /// The command buffer to fill render commands in.
         /// </summary>
         public CommandBuffer command { get; set; }

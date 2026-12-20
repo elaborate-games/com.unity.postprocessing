@@ -34,5 +34,12 @@ namespace UnityEngine.Rendering.PostProcessing
         [Range(0f, 1f)]
         [Tooltip("How strongly FXAA blends away detail smaller than a pixel. 0 = only edges are smoothed, 0.75 = the FXAA default, 1 = softest picture and calmest thin lines (the package's former fixed value).")]
         public float subpixelBlending = 0f;
+
+        /// <summary>
+        /// Civitates: contrast-adaptive sharpening after the anti-aliasing (0 = off), as SMAA has it.
+        /// </summary>
+        [Range(0f, 1f)]
+        [Tooltip("Contrast-adaptive sharpening after the anti-aliasing (0 = off).")]
+        public float sharpening = 0.25f;
     }
 }

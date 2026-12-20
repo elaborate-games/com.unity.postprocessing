@@ -32,6 +32,7 @@ namespace UnityEditor.Rendering.PostProcessing
         SerializedProperty m_FxaaFastMode;
         SerializedProperty m_FxaaKeepAlpha;
         SerializedProperty m_FxaaSubpixelBlending;
+        SerializedProperty m_FxaaSharpening;
 
         SerializedProperty m_FogEnabled;
         SerializedProperty m_FogExcludeSkybox;
@@ -79,6 +80,7 @@ namespace UnityEditor.Rendering.PostProcessing
             m_FxaaFastMode = FindProperty(x => x.fastApproximateAntialiasing.fastMode);
             m_FxaaKeepAlpha = FindProperty(x => x.fastApproximateAntialiasing.keepAlpha);
             m_FxaaSubpixelBlending = FindProperty(x => x.fastApproximateAntialiasing.subpixelBlending);
+            m_FxaaSharpening = FindProperty(x => x.fastApproximateAntialiasing.sharpening);
 
             m_FogEnabled = FindProperty(x => x.fog.enabled);
             m_FogExcludeSkybox = FindProperty(x => x.fog.excludeSkybox);
@@ -197,6 +199,7 @@ namespace UnityEditor.Rendering.PostProcessing
                     EditorGUILayout.PropertyField(m_FxaaFastMode);
                     EditorGUILayout.PropertyField(m_FxaaKeepAlpha);
                     EditorGUILayout.PropertyField(m_FxaaSubpixelBlending);
+                    EditorGUILayout.PropertyField(m_FxaaSharpening);
 
                     if (!m_FxaaFastMode.boolValue && EditorUtilities.isTargetingConsolesOrMobiles)
                         EditorGUILayout.HelpBox("For performance reasons it is recommended to use Fast Mode on mobile and console platforms.", MessageType.Warning);

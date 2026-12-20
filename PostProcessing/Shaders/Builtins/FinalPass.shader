@@ -43,7 +43,7 @@ Shader "Hidden/PostProcessing/FinalPass"
         float4 _MainTex_TexelSize;
 
         // Civitates: contrast-adaptive sharpening (after AMD FidelityFX CAS, cross-shaped variant)
-        // for the modes None and SMAA, where _MainTex is the finished picture. 0 = off.
+        // where _MainTex is the finished picture, anti-aliasing included. 0 = off.
         // The weight of the four neighbours follows the headroom the pixel's surroundings have
         // towards black and white: a soft edge is sharpened fully, an edge that already runs from
         // dark to bright (white plaster next to a black beam) hardly at all, so it grows no halo.

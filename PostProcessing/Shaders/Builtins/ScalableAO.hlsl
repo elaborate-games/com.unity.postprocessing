@@ -185,7 +185,12 @@ float DeviceToEyeDepth(float deviceDepth)
     return Linear01Depth(deviceDepth) * _ProjectionParams.z;
 }
 
-float3 ReconstructViewNormal(float2 uv)
+//
+// gap = 1 where on one axis neither side continues through the centre: a detail one pixel wide, such as the tip of a straw
+// that is cut out of its card, or the notch between two. Both neighbours lie on the surface behind it (or before it), the
+// tangent then points down that step, and the pixel came out black (Alex, 2026-12-27: "getting some black pixels").
+// SampleAONormal takes the G-buffer's normal there.
+float3 ReconstructViewNormal(float2 uv, out half gap)
 {
     float2 p11_22 = float2(unity_CameraProjection._11, unity_CameraProjection._22);
     float2 p13_31 = float2(unity_CameraProjection._13, unity_CameraProjection._23);
@@ -219,6 +224,11 @@ float3 ReconstructViewNormal(float2 uv)
     if (uv.x - dx.x < 0.0) missL = 1e8;
     if (uv.y + dy.y > 1.0) missU = 1e8;
     if (uv.y - dy.y < 0.0) missD = 1e8;
+
+    // How far the better side misses, in eye depth, against the size of a pixel there (device depth is linear in 1 / eye depth)
+    float eyeC = pC.z;
+    float2 missEye = float2(min(missR, missL), min(missU, missD)) * eyeC * eyeC * abs(_ZBufferParams.z);
+    gap = any(missEye > 2.0 * eyeC * _CameraDepthTexture_TexelSize.xy / abs(p11_22)) ? 1.0 : 0.0;
 
     float3 tx = missR < missL
         ? ReconstructViewPos(uv + dx, DeviceToEyeDepth(zR), p11_22, p13_31) - pC
@@ -322,7 +332,16 @@ float3 SampleAONormal(float2 uv, out half foliage, out half terrain)
     UNITY_BRANCH
     if (foliage < 1.0)
     {
-        n = ReconstructViewNormal(uv);
+        half gap;
+        n = ReconstructViewNormal(uv, gap);
+        // one-pixel details of buildings and units: the depth can't tell how they lie, the G-buffer can. Not on foliage, whose
+        // depth comes from such pixels, and not on the terrain.
+        if (gap > 0.5 && mark < 0.5 && terrainMark < 0.5 && _AOFoliageNormals > 0.5 && dot(worldNormal, worldNormal) > 0.25)
+        {
+            n = normalize(mul((float3x3)unity_WorldToCamera, worldNormal));
+            if (dot(n, ReconstructViewPos(uv, 1.0, float2(unity_CameraProjection._11, unity_CameraProjection._22), float2(unity_CameraProjection._13, unity_CameraProjection._23))) > 0.0)
+                n = -n;
+        }
         // both normals face the camera, so the blend never cancels out
         if (foliage > 0.0)
             n = normalize(lerp(n, soft, foliage));
